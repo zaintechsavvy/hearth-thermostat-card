@@ -37,6 +37,9 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-d
 const message = (cause: unknown, fallback: string) =>
   cause instanceof Error ? cause.message : typeof cause === "object" && cause && "message" in cause ? String(cause.message) : fallback;
 
+/** The width the card picker's preview is drawn at before it is scaled to fit. */
+const PREVIEW_WIDTH = 480;
+
 export class HearthThermostatCard extends LitElement {
   static styles = cardStyles;
 
@@ -57,6 +60,8 @@ export class HearthThermostatCard extends LitElement {
   };
 
   declare hass?: Hass;
+  /** Inside Home Assistant's card picker, whose narrow slot would squash the card: there it is drawn at full width and scaled down. */
+  private inPicker = false;
   declare private _config?: ResolvedConfig;
   declare private _draft: number[] | null;
   declare private _pending: boolean;
@@ -121,6 +126,9 @@ export class HearthThermostatCard extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    for (let node: Node | null = this; node && !this.inPicker; node = node.parentNode ?? (node as ShadowRoot).host ?? null) {
+      if ((node as Element).localName === "hui-card-picker") this.inPicker = true;
+    }
     this.clock = setInterval(() => this.fanRunning() && this.requestUpdate(), 10_000);
     this.resize = new ResizeObserver(([entry]) => {
       const { inlineSize: width, blockSize: height } = entry.borderBoxSize[0];
@@ -551,7 +559,9 @@ export class HearthThermostatCard extends LitElement {
     const targets = this._draft ?? t.targets;
     const act = activity(t, targets);
     const dial = config.layout === "dial";
-    const wide = dial && this._size.height > 0 && this._size.width / this._size.height > 1.45;
+    const scaled = this.inPicker && this._size.width > 0 && this._size.width < PREVIEW_WIDTH;
+    const width = scaled ? PREVIEW_WIDTH : this._size.width;
+    const wide = dial && !scaled && this._size.height > 0 && this._size.width / this._size.height > 1.45;
     const range = { min: t.min, max: t.max, step: t.step };
     const until = config.show_fan ? this.fanUntil(t) : null;
     const fanLeft = until ? fanMinutesLeft(until) : null;
@@ -564,7 +574,7 @@ export class HearthThermostatCard extends LitElement {
     const presets = config.show_presets && t.presets.length > 0;
     const fans = config.show_fan && t.fanModes.length > 0;
     const modesWidth = modes.reduce((total, mode) => total + 52 + modeLabel(mode, t.modes).length * 7.5, 0);
-    const iconModes = this._size.width > 0 && this._size.width - 48 < modesWidth;
+    const iconModes = width > 0 && width - 48 < modesWidth;
     const setMode = (mode: string) => this.choose("mode", mode, () => this.call(modeCall(t.entityId, mode)));
     const modeBusy = this.slow("mode");
     const shimmer = (text: string) => html`<span class="shimmer" ?data-active=${this._pending}>${text}</span>`;
@@ -606,7 +616,7 @@ export class HearthThermostatCard extends LitElement {
     `;
 
     return html`
-      <ha-card ?data-off=${act.off} ?data-wide=${wide} data-tone=${act.tone}>
+      <ha-card ?data-off=${act.off} ?data-wide=${wide} data-tone=${act.tone} data-layout=${config.layout} style=${scaled ? `width: ${PREVIEW_WIDTH}px; zoom: ${this._size.width / PREVIEW_WIDTH}` : nothing}>
         <span class="glow rest warm" ?data-on=${act.heating} aria-hidden="true"></span>
         <span class="glow rest cool" ?data-on=${act.cooling} aria-hidden="true"></span>
         <span class="glow flash warm" aria-hidden="true"></span>

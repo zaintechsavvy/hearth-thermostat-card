@@ -220,6 +220,8 @@ export const cardStyles = css`
     flex: none;
   }
 
+  ha-card[data-layout="dial"] .modes { justify-content: center; }
+
   .mode {
     display: inline-flex;
     align-items: center;

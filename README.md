@@ -2,7 +2,9 @@
 
 A thermostat card for Home Assistant, from [Hearth](https://github.com/zaintechsavvy/hearth). It shows the target big enough to read across the room, sets it with arrows or a dial, and keeps modes, presets, the fan and the temperature history one tap away.
 
-![Hearth Thermostat Card in the light and dark themes](https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/hero.png)
+<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/arrows.png" width="420" alt="The arrows layout in the light and dark themes">
+
+<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/dial.png" width="420" alt="The dial layout in the light and dark themes">
 
 ## Features
 
@@ -13,11 +15,9 @@ A thermostat card for Home Assistant, from [Hearth](https://github.com/zaintechs
 - **Range thermostats.** In `heat_cool` the dial gets a handle for each end.
 - **Fits in.** Follows your theme in light and dark, and sizes itself for masonry and sections views. It has a visual editor.
 
-<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/fan.png" width="600" alt="The fan running for an hour, and running until it is turned off">
+<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/fan.png" width="420" alt="The fan running for an hour, and running until it is turned off">
 
-<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/history.png" width="600" alt="The temperature over the last day, with the target as a dashed line">
-
-<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/arrows.png" width="600" alt="The arrows layout in the light and dark themes">
+<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/history.png" width="420" alt="The temperature over the last day, with the target as a dashed line">
 
 ## Install
 

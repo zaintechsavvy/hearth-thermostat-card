@@ -11,7 +11,7 @@ export const cardStyles = css`
     --hearth-quiet: oklch(50% 0 0 / .08);
     --hearth-quiet-hover: oklch(50% 0 0 / .16);
     --hearth-track: oklch(50% 0 0 / .14);
-    --hearth-tick: oklch(50% 0 0 / .32);
+    --hearth-tick: oklch(50% 0 0 / .2);
     --hearth-ease: cubic-bezier(.2, 0, 0, 1);
     --hearth-fast: 160ms;
     --hearth-standard: 280ms;
@@ -21,7 +21,7 @@ export const cardStyles = css`
 
   :host([dark]) {
     --hearth-track: oklch(100% 0 0 / .1);
-    --hearth-tick: oklch(100% 0 0 / .26);
+    --hearth-tick: oklch(100% 0 0 / .16);
   }
 
   button {

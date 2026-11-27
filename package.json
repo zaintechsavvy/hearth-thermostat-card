@@ -1,6 +1,6 @@
 {
   "name": "hearth-thermostat-card",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A thermostat card for Home Assistant with a draggable dial, from Hearth",
   "license": "MIT",
   "author": "Zain Pirani",

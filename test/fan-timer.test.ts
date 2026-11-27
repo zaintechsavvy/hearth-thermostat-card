@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fanDuration, fanMinutesLeft, fanRest, fanTimeable, fanTimerMarker, fanTimerScript, nearestFanIndex, nestFanTimeout } from "../src/fan-timer";
+import {
+  FAN_MARKS, FAN_STOPS, UNTIL_OFF, fanDuration, fanMinutesLeft, fanRest, fanStopLabel, fanStopMark, fanTimeable, fanTimerMarker, fanTimerScript,
+  nearestFanIndex, nestFanTimeout,
+} from "../src/fan-timer";
 
 describe("the fan timer", () => {
   it("names durations as a person would", () => {
@@ -20,6 +23,13 @@ describe("the fan timer", () => {
     expect(fanTimeable(["on", "auto"])).toBe(true);
     expect(fanRest(["off", "on"])).toBe("off");
     expect(fanTimeable(["on_low", "on_high", "auto_low"])).toBe(false);
+  });
+
+  it("stops from ten minutes to twelve hours, then until it is turned off", () => {
+    expect(FAN_STOPS).toEqual([10, 20, 30, 40, 50, 60, 120, 240, 480, 720, null]);
+    expect(fanStopLabel(4)).toBe("50 min");
+    expect(fanStopLabel(UNTIL_OFF)).toBe("Until I turn it off");
+    expect(FAN_MARKS.map(fanStopMark)).toEqual(["10m", "1h", "4h", "12h", "∞"]);
   });
 
   it("opens the slider at the step nearest the time left", () => {

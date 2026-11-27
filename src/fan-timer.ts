@@ -1,6 +1,23 @@
 /** The durations a fan timer snaps to: every ten minutes up to an hour, then the longer runs a thermostat allows. */
 export const FAN_TIMER_MINUTES = [10, 20, 30, 40, 50, 60, 120, 240, 480, 720];
 
+/** The fan slider's stops: each duration, then the far end, where the fan runs until it is turned off. */
+export const FAN_STOPS: (number | null)[] = [...FAN_TIMER_MINUTES, null];
+export const UNTIL_OFF = FAN_STOPS.length - 1;
+
+/** The stops labelled under the slider: 10m, 1h, 4h, 12h and the open end. */
+export const FAN_MARKS = [0, 5, 7, 9, UNTIL_OFF];
+
+export const fanStopLabel = (index: number) => {
+  const minutes = FAN_STOPS[index];
+  return minutes === null || minutes === undefined ? "Until I turn it off" : fanDuration(minutes);
+};
+
+export const fanStopMark = (index: number) => {
+  const minutes = FAN_STOPS[index];
+  return minutes === null || minutes === undefined ? "∞" : fanDuration(minutes).replace(" min", "m").replace(" h", "h");
+};
+
 /** Fired before a fan timer starts or stops, so a timer started earlier ends without turning the fan back. Shared with Hearth, so the two end each other's timers. */
 export const FAN_TIMER_EVENT = "hearth_fan_timer";
 

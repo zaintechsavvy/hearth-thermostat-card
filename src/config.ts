@@ -37,7 +37,7 @@ export function resolveConfig(config: Partial<CardConfig> | null | undefined): R
     ...config,
     type: config.type ?? "custom:hearth-thermostat-card",
     entity: config.entity,
-    layout: config.layout ?? "dial",
+    layout: config.layout ?? "arrows",
     show_modes: config.show_modes ?? true,
     show_presets: config.show_presets ?? true,
     show_fan: config.show_fan ?? true,

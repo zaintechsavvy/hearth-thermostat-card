@@ -4,7 +4,7 @@ import { resolveConfig } from "../src/config";
 describe("the card's configuration", () => {
   it("fills in the defaults", () => {
     expect(resolveConfig({ type: "custom:hearth-thermostat-card", entity: "climate.hvac" })).toEqual({
-      type: "custom:hearth-thermostat-card", entity: "climate.hvac", layout: "dial",
+      type: "custom:hearth-thermostat-card", entity: "climate.hvac", layout: "arrows",
       show_modes: true, show_presets: true, show_fan: true, show_humidity: true,
     });
   });

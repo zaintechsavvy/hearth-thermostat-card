@@ -7,10 +7,13 @@ import {
 import { resolveConfig, type CardConfig, type ResolvedConfig } from "./config";
 import { DialController } from "./dial";
 import {
-  FAN_TIMER_EVENT, FAN_TIMER_MINUTES, fanDuration, fanMinutesLeft, fanRest, fanTimeable, fanTimerMarker, fanTimerScript,
-  nearestFanIndex, nestFanTimeout,
+  FAN_MARKS, FAN_STOPS, FAN_TIMER_EVENT, UNTIL_OFF, fanDuration, fanMinutesLeft, fanRest, fanStopLabel, fanStopMark, fanTimeable,
+  fanTimerMarker, fanTimerScript, nearestFanIndex, nestFanTimeout,
 } from "./fan-timer";
+import { RANGE_MS, historyRequest, historyStats, parseHistory, valueAt, type ClimateHistory, type HistoryRange } from "./history";
+import { CHART, chartTime, historyChart } from "./history-chart";
 import { MODE_ICONS, icon } from "./icons";
+import { StopSlider } from "./stop-slider";
 import { cardStyles } from "./styles";
 import type { Hass, ServiceCall } from "./types";
 import "./editor";
@@ -18,11 +21,18 @@ import "./editor";
 const COMMIT_DELAY_MS = 700;
 const SETTLE_MS = 10_000;
 /** How long a scripted fan timer has to fail before it counts as started; Home Assistant answers execute_script only when the script ends. */
-const SCRIPT_START_MS = 1500;
-const DEFAULT_FAN_INDEX = FAN_TIMER_MINUTES.indexOf(30);
-const TIMER = "timer";
-const MARKS = new Set([10, 60, 240, 720]);
+const SCRIPT_START_MS = 1000;
+/** A choice still unconfirmed after this long shows a spinner on its button. */
+const SLOW_MS = 1500;
 const DOCS = "https://github.com/zaintechsavvy/hearth-thermostat-card";
+
+/** A choice shown before Home Assistant confirms it; `slow` once it has waited long enough to show a spinner. */
+interface Want<T> { value: T; slow: boolean; sent: boolean }
+interface FanChoice { mode: string; until: string | null }
+interface Wants { mode?: Want<string>; preset?: Want<string>; fan?: Want<FanChoice> }
+interface HistoryView { range: HistoryRange; data: ClimateHistory | null; loading: boolean; error: boolean }
+
+const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 const message = (cause: unknown, fallback: string) =>
   cause instanceof Error ? cause.message : typeof cause === "object" && cause && "message" in cause ? String(cause.message) : fallback;
@@ -36,9 +46,13 @@ export class HearthThermostatCard extends LitElement {
     _draft: { state: true },
     _pending: { state: true },
     _error: { state: true },
-    _fanIndex: { state: true },
+    _fanDraft: { state: true },
     _fanUntil: { state: true },
+    _wants: { state: true },
     _sheetOpen: { state: true },
+    _historyOpen: { state: true },
+    _history: { state: true },
+    _hover: { state: true },
     _size: { state: true },
   };
 
@@ -47,13 +61,21 @@ export class HearthThermostatCard extends LitElement {
   declare private _draft: number[] | null;
   declare private _pending: boolean;
   declare private _error: string | null;
-  declare private _fanIndex: number;
+  /** The stop the fan slider is dragged to, before it is let go. */
+  declare private _fanDraft: number | null;
+  declare private _wants: Wants;
   /** When a timer this card just started ends, until Home Assistant reports it. */
   declare private _fanUntil: string | null;
   declare private _sheetOpen: boolean;
+  declare private _historyOpen: boolean;
+  declare private _history: HistoryView | null;
+  declare private _hover: number | null;
   declare private _size: { width: number; height: number };
 
   private readonly dial = new DialController(this, (values, settled) => this.change(values, settled), direction => this.nudge(direction));
+  private readonly fanSlider = new StopSlider(this, index => (this._fanDraft = index), index => this.commitFanStop(index));
+  private fanShown = UNTIL_OFF;
+  private historyLoad = 0;
   private commitTimer?: ReturnType<typeof setTimeout>;
   private settleTimer?: ReturnType<typeof setTimeout>;
   private clock?: ReturnType<typeof setInterval>;
@@ -65,7 +87,11 @@ export class HearthThermostatCard extends LitElement {
     this._draft = null;
     this._pending = false;
     this._error = null;
-    this._fanIndex = DEFAULT_FAN_INDEX;
+    this._fanDraft = null;
+    this._wants = {};
+    this._historyOpen = false;
+    this._history = null;
+    this._hover = null;
     this._fanUntil = null;
     this._sheetOpen = false;
     this._size = { width: 0, height: 0 };
@@ -133,12 +159,69 @@ export class HearthThermostatCard extends LitElement {
     const targets = readThermostat(entity, this.hass!).targets;
     // A sent target stays on screen until the thermostat reports it, so the number doesn't flick back to the old one in between.
     if (this._draft && !this._pending && !this.commitTimer && sameTargets(this._draft, targets)) this._draft = null;
-    if (this._fanUntil && entity.attributes.fan_mode !== "on") this._fanUntil = null;
+    if (this._fanUntil && entity.attributes.fan_mode !== "on" && !this._wants.fan) this._fanUntil = null;
+    this.reconcile(readThermostat(entity, this.hass!));
   }
 
-  private thermostat() {
+  private reported() {
     const entity = this.hass!.states[this.entityId];
     return entity ? readThermostat(entity, this.hass!, this._config!.name) : null;
+  }
+
+  /** The thermostat as Home Assistant reports it, with every choice still on its way laid over it. */
+  private thermostat(): Thermostat | null {
+    const t = this.reported();
+    if (!t) return null;
+    const { mode, preset, fan } = this._wants;
+    return { ...t, mode: mode?.value ?? t.mode, preset: preset?.value ?? t.preset, fanMode: fan?.value.mode ?? t.fanMode };
+  }
+
+  /** Retires each sent choice once Home Assistant reports it. */
+  private reconcile(t: Thermostat) {
+    const { mode, preset, fan } = this._wants;
+    const done = {
+      mode: mode?.sent && mode.value === t.mode,
+      preset: preset?.sent && preset.value === t.preset,
+      fan: fan?.sent && fan.value.mode === t.fanMode,
+    };
+    if (!done.mode && !done.preset && !done.fan) return;
+    this._wants = Object.fromEntries(Object.entries(this._wants).filter(([key]) => !done[key as keyof Wants]));
+  }
+
+  private drop(key: keyof Wants, entry: Want<unknown>) {
+    if (this._wants[key] !== entry) return;
+    const { [key]: _, ...rest } = this._wants;
+    this._wants = rest;
+  }
+
+  /**
+   * Shows a choice at once and sends it. A spinner appears on its button if it is still unconfirmed after a moment; a
+   * failure puts back what Home Assistant reports and says why. A choice Home Assistant never reports gives way after a while.
+   */
+  private choose<K extends keyof Wants>(key: K, value: NonNullable<Wants[K]>["value"], action: () => Promise<unknown>) {
+    const entry = { value, slow: false, sent: false } as Want<unknown>;
+    this._error = null;
+    this._wants = { ...this._wants, [key]: entry };
+    const slow = setTimeout(() => {
+      if (this._wants[key] !== entry) return;
+      entry.slow = true;
+      this._wants = { ...this._wants };
+    }, SLOW_MS);
+    action().then(() => {
+      if (this._wants[key] !== entry) return;
+      entry.sent = true;
+      this._wants = { ...this._wants };
+      const t = this.reported();
+      if (t) this.reconcile(t);
+      setTimeout(() => this.drop(key, entry), SETTLE_MS);
+    }, cause => {
+      this.drop(key, entry);
+      this.fail(cause);
+    }).finally(() => clearTimeout(slow));
+  }
+
+  private slow(key: keyof Wants) {
+    return this._wants[key]?.slow === true;
   }
 
   private async call({ domain, service, data }: ServiceCall) {
@@ -147,11 +230,6 @@ export class HearthThermostatCard extends LitElement {
 
   private fail(cause: unknown, fallback = "Home Assistant did not accept the change.") {
     this._error = message(cause, fallback);
-  }
-
-  private run(action: () => Promise<unknown>) {
-    this._error = null;
-    action().catch(cause => this.fail(cause));
   }
 
   /** A new set of targets from the dial, the keys or the arrows; `settled` once it is let go, which sends it after a pause. */
@@ -220,6 +298,8 @@ export class HearthThermostatCard extends LitElement {
   private fanUntil(t: Thermostat) {
     if (t.fanMode !== "on") return null;
     const now = Date.now();
+    const want = this._wants.fan;
+    if (want) return want.value.until && Date.parse(want.value.until) > now ? want.value.until : null;
     return [this.hass!.states[nestFanTimeout(t.entityId)]?.state, this.hass!.states[fanTimerMarker(t.entityId)]?.state, this._fanUntil ?? undefined]
       .find(value => value && Date.parse(value) > now) ?? null;
   }
@@ -240,9 +320,26 @@ export class HearthThermostatCard extends LitElement {
     ]);
   }
 
-  private async setFan(mode: string) {
-    await this.endFanTimer();
-    await this.call(fanModeCall(this.entityId, mode));
+  private setFan(mode: string) {
+    this.choose("fan", { mode, until: null }, async () => {
+      await this.endFanTimer();
+      await this.call(fanModeCall(this.entityId, mode));
+    });
+  }
+
+  /** Runs the fan for `minutes`, until it is turned off (`null`), or back to its resting mode (`0`), showing it at once. */
+  private timeFan(t: Thermostat, minutes: number | null) {
+    const rest = fanRest(t.fanModes);
+    if (!rest) return;
+    const until = minutes ? new Date(Date.now() + minutes * 60_000).toISOString() : null;
+    this._fanDraft = null;
+    this.choose("fan", { mode: minutes === 0 ? rest : "on", until }, () => this.runFan(t, minutes));
+  }
+
+  private commitFanStop(index: number) {
+    this._fanDraft = null;
+    const t = this.thermostat();
+    if (t && index !== this.fanShown) this.timeFan(t, FAN_STOPS[index]);
   }
 
   /**
@@ -266,7 +363,8 @@ export class HearthThermostatCard extends LitElement {
       return;
     }
     await this.call(fanModeCall(t.entityId, "on"));
-    const script = this.hass!.callWS({ type: "execute_script", sequence: fanTimerScript(t.entityId, minutes, t.fanMode && t.fanMode !== "on" ? t.fanMode : rest) });
+    const before = this.reported()?.fanMode;
+    const script = this.hass!.callWS({ type: "execute_script", sequence: fanTimerScript(t.entityId, minutes, before && before !== "on" ? before : rest) });
     script.catch(() => {});
     const failed = await Promise.race([script.then(() => null, (cause: unknown) => cause ?? new Error()), new Promise(resolve => setTimeout(() => resolve(null), SCRIPT_START_MS))]);
     if (failed) {
@@ -281,31 +379,57 @@ export class HearthThermostatCard extends LitElement {
     }).catch(() => {});
   }
 
-  private toggleSheet(event: Event) {
-    const sheet = this.renderRoot.querySelector<HTMLElement>(".sheet");
-    if (!sheet) return;
-    if (this._sheetOpen) return sheet.hidePopover();
-    const t = this.thermostat();
-    const until = t && this.fanUntil(t);
-    const left = until ? fanMinutesLeft(until) : null;
-    this._fanIndex = left ? nearestFanIndex(left) : DEFAULT_FAN_INDEX;
-    sheet.showPopover();
-    const anchor = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const width = sheet.offsetWidth, height = sheet.offsetHeight;
-    const below = anchor.bottom + 8;
-    sheet.style.top = `${below + height > innerHeight - 8 ? Math.max(8, anchor.top - 8 - height) : below}px`;
-    sheet.style.left = `${Math.min(Math.max(8, anchor.right + 4 - width), innerWidth - width - 8)}px`;
+  /** Opens a popover under the button that toggles it, or above it when there is no room below. */
+  private flipPopover(selector: string, open: boolean, event: Event) {
+    const popover = this.renderRoot.querySelector<HTMLElement>(selector);
+    if (!popover) return;
+    if (open) return popover.hidePopover();
+    popover.showPopover();
+    this.place(popover, (event.currentTarget as HTMLElement).getBoundingClientRect());
   }
 
-  private chips(label: string, value: string | null, options: string[], disabled: boolean, format: (option: string) => string, choose: (option: string) => void) {
+  private place(popover: HTMLElement, anchor: DOMRect) {
+    const width = popover.offsetWidth, height = popover.offsetHeight;
+    const below = anchor.bottom + 8;
+    popover.style.top = `${below + height > innerHeight - 8 ? Math.max(8, anchor.top - 8 - height) : below}px`;
+    popover.style.left = `${Math.min(Math.max(8, anchor.right + 4 - width), innerWidth - width - 8)}px`;
+  }
+
+  /** Loads the history before the popover opens, so it is placed at its full size. */
+  private async toggleHistory(event: Event) {
+    const popover = this.renderRoot.querySelector<HTMLElement>(".history");
+    if (!popover) return;
+    if (this._historyOpen) return popover.hidePopover();
+    const anchor = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const loading = this.loadHistory(this._history?.range ?? "24h");
+    await this.updateComplete;
+    popover.showPopover();
+    this.place(popover, anchor);
+    await loading;
+  }
+
+  private async loadHistory(range: HistoryRange) {
+    const load = ++this.historyLoad;
+    const now = Date.now();
+    this._hover = null;
+    this._history = { range, data: this._history?.range === range ? this._history.data : null, loading: true, error: false };
+    try {
+      const result = await this.hass!.callWS<Record<string, Parameters<typeof parseHistory>[0]>>(historyRequest(this.entityId, range, now));
+      if (load === this.historyLoad) this._history = { range, data: parseHistory(result[this.entityId], now - RANGE_MS[range], now), loading: false, error: false };
+    } catch {
+      if (load === this.historyLoad) this._history = { range, data: null, loading: false, error: true };
+    }
+  }
+
+  private chips(label: string, value: string | null, options: string[], disabled: boolean, format: (option: string) => string, choose: (option: string) => void, busy = false) {
     return html`
       <div class="group">
         <span class="label">${label}</span>
         <div role="radiogroup" aria-label=${label} class="chips">
           ${options.map(option => html`
             <button type="button" role="radio" class="chip" aria-checked=${option === value ? "true" : "false"} ?disabled=${disabled}
-              @click=${() => option !== value && choose(option)}>
-              <span class="check" aria-hidden="true">${icon("check", 14, 2.25)}</span>${format(option)}
+              aria-busy=${busy && option === value ? "true" : nothing} @click=${() => option !== value && choose(option)}>
+              <span class="check" aria-hidden="true">${busy && option === value ? html`<span class="spin"></span>` : icon("check", 14, 2.25)}</span>${format(option)}
             </button>`)}
         </div>
       </div>
@@ -314,51 +438,93 @@ export class HearthThermostatCard extends LitElement {
 
   private renderFan(t: Thermostat) {
     const disabled = !t.available;
-    const fan = (option: string) => this.run(() => this.setFan(option));
-    if (!fanTimeable(t.fanModes)) return this.chips("Fan", t.fanMode, t.fanModes, disabled, settingName, fan);
+    const busy = this.slow("fan");
+    if (!fanTimeable(t.fanModes)) return this.chips("Fan", t.fanMode, t.fanModes, disabled, settingName, mode => this.setFan(mode), busy);
     const rest = fanRest(t.fanModes)!;
+    const options = [rest, "on", ...t.fanModes.filter(mode => mode !== rest && mode !== "on")];
+    const label = (option: string) => option === "on" ? "On" : settingName(option);
+    const choose = (option: string) => option === "on" ? this.timeFan(t, null) : option === rest ? this.timeFan(t, 0) : this.setFan(option);
+    const chips = this.chips("Fan", t.fanMode, options, disabled, label, choose, busy);
+    if (t.fanMode !== "on") return html`<div class="fan">${chips}</div>`;
+
     const until = this.fanUntil(t);
     const left = until ? fanMinutesLeft(until) : null;
-    const timed = (minutes: number | null) => this.run(() => this.runFan(t, minutes));
-    const options = [rest, TIMER, "on", ...t.fanModes.filter(mode => mode !== rest && mode !== "on")];
-    const label = (option: string) => option === TIMER ? "Timer" : option === "on" ? "Until I turn it off" : settingName(option);
-    const choose = (option: string) => option === TIMER ? timed(FAN_TIMER_MINUTES[this._fanIndex]) : option === "on" ? timed(null) : option === rest ? timed(0) : fan(option);
-    const last = FAN_TIMER_MINUTES.length - 1;
     const native = this.nativeFanTimer();
-    const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+    this.fanShown = left !== null ? nearestFanIndex(left) : UNTIL_OFF;
+    const draft = this._fanDraft;
+    const index = draft ?? this.fanShown;
+    const minutes = draft === null ? null : FAN_STOPS[draft];
+    const value = draft !== null ? fanStopLabel(draft) : left !== null ? fanDuration(left) : fanStopLabel(UNTIL_OFF);
+    const forever = native ? "Nest stops it after 12 hours" : "No timer";
+    const detail = draft !== null
+      ? minutes === null ? forever : `Off at ${clock.format(Date.now() + minutes * 60_000)}`
+      : until ? `Off at ${clock.format(Date.parse(until))}` : forever;
 
     return html`
       <div class="fan">
-        ${this.chips("Fan", left !== null ? TIMER : t.fanMode, options, disabled, label, choose)}
-        ${left !== null ? html`
-          <div class="run">
-            <div class="run-head"><span id="run-label">Run for</span><output>${fanDuration(FAN_TIMER_MINUTES[this._fanIndex])}</output></div>
-            <div class="slider" style="--fill: ${(this._fanIndex / last) * 100}%">
-              <input type="range" min="0" max=${last} step="1" .value=${String(this._fanIndex)} ?disabled=${disabled} aria-labelledby="run-label"
-                aria-valuetext=${fanDuration(FAN_TIMER_MINUTES[this._fanIndex])}
-                @input=${(event: Event) => (this._fanIndex = Number((event.target as HTMLInputElement).value))}
-                @change=${(event: Event) => timed(FAN_TIMER_MINUTES[Number((event.target as HTMLInputElement).value)])} />
-              <div class="dots" aria-hidden="true">
-                ${FAN_TIMER_MINUTES.map((_, index) => index === 0 || index === last || index === this._fanIndex ? nothing
-                  : html`<span style="left: ${(index / last) * 100}%" ?data-filled=${index < this._fanIndex}></span>`)}
-              </div>
-            </div>
-            <div class="marks" aria-hidden="true">
-              ${FAN_TIMER_MINUTES.map((minutes, index) => MARKS.has(minutes)
-                ? html`<span style="left: ${(index / last) * 100}%">${fanDuration(minutes).replace(" min", "m").replace(" h", "h")}</span>`
-                : nothing)}
-            </div>
-          </div>` : nothing}
-        ${left !== null || t.fanMode === "on" ? html`
-          <div class="running">
-            <p class="left" aria-live="polite">${left !== null
-              ? `Off at ${clock.format(Date.parse(until!))} · ${fanDuration(left)} left`
-              : native ? "On, for up to 12 hours" : "On until you turn it off"}</p>
-            <button type="button" class="stop" ?disabled=${disabled} @click=${() => timed(0)}>Stop</button>
-          </div>` : nothing}
+        ${chips}
+        <div class="run">
+          <div class="run-value" aria-live="polite">
+            <output>${value}</output>
+            <span>${detail}</span>
+          </div>
+          ${this.fanSlider.render({
+            label: "Run the fan for", count: FAN_STOPS.length, index, disabled, valueText: fanStopLabel, marks: FAN_MARKS, markText: fanStopMark,
+          })}
+        </div>
         ${left !== null && !native
           ? html`<p class="note">Home Assistant turns the fan back when time is up. If Home Assistant restarts before then, the fan stays on.</p>`
           : nothing}
+      </div>
+    `;
+  }
+
+  private renderHistory(t: Thermostat) {
+    const view = this._history;
+    const data = view?.data ?? null;
+    const format = (value: number | null | undefined) => value === null || value === undefined ? "—" : `${formatTemperature(Math.round(value * 10) / 10)}°`;
+    const stats = data ? historyStats(data.current) : null;
+    const range = view?.range ?? "24h";
+    const empty = data !== null && !data.current.some(point => point.v !== null);
+    const hover = this._hover;
+    const when = new Intl.DateTimeFormat(undefined, range === "24h" ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
+    const target = (at: number) => data?.targets.map(points => valueAt(points, at)).filter(v => v !== null).map(v => formatTemperature(v!)).join("–");
+    const scrub = (event: PointerEvent) => {
+      if (!data) return;
+      const box = (event.currentTarget as SVGElement).getBoundingClientRect();
+      this._hover = chartTime((event.clientX - box.left) / box.width, data);
+    };
+
+    return html`
+      <div class="history-head">
+        <h3>Temperature</h3>
+        <div class="segmented" role="radiogroup" aria-label="Range">
+          ${(["24h", "7d"] as const).map(option => html`
+            <button type="button" role="radio" aria-checked=${option === range ? "true" : "false"}
+              @click=${() => option !== range && this.loadHistory(option)}>${option === "24h" ? "Day" : "Week"}</button>`)}
+        </div>
+      </div>
+      <dl class="stats">
+        <div><dt>Now</dt><dd>${format(t.current)}</dd></div>
+        <div><dt>Low</dt><dd>${format(stats?.low)}</dd></div>
+        <div><dt>Average</dt><dd>${format(stats?.average)}</dd></div>
+        <div><dt>High</dt><dd>${format(stats?.high)}</dd></div>
+      </dl>
+      <div class="chart" ?data-loading=${view?.loading === true}>
+        <p class="scrub" aria-hidden="true">${hover !== null && data ? `${when.format(hover)} · ${format(valueAt(data.current, hover))}${target(hover) ? ` · target ${target(hover)}°` : ""}` : ""}</p>
+        ${data && !empty ? html`
+          <svg viewBox="0 0 ${CHART.width} ${CHART.height}" role="img"
+            aria-label=${`${t.name} temperature over the last ${range === "24h" ? "day" : "week"}${stats ? `: low ${format(stats.low)}, high ${format(stats.high)}` : ""}`}
+            @pointermove=${scrub} @pointerdown=${scrub} @pointerleave=${() => (this._hover = null)}>
+            ${historyChart(data, { format: formatTemperature, hover })}
+          </svg>`
+        : html`<p class="chart-note">${view?.error ? "History is unavailable right now."
+          : view?.loading || !view ? html`<span class="spin"></span>Loading history`
+          : "No readings yet. They fill in as the temperature changes."}</p>`}
+      </div>
+      <div class="history-foot">
+        <span class="legend"><i class="key room"></i>Room${data?.targets.length ? html`<i class="key target"></i>Target` : nothing}</span>
+        <button type="button" class="link" @click=${this.moreInfo}>Open in Home Assistant</button>
       </div>
     `;
   }
@@ -399,7 +565,8 @@ export class HearthThermostatCard extends LitElement {
     const fans = config.show_fan && t.fanModes.length > 0;
     const modesWidth = modes.reduce((total, mode) => total + 52 + modeLabel(mode, t.modes).length * 7.5, 0);
     const iconModes = this._size.width > 0 && this._size.width - 48 < modesWidth;
-    const setMode = (mode: string) => this.run(() => this.call(modeCall(t.entityId, mode)));
+    const setMode = (mode: string) => this.choose("mode", mode, () => this.call(modeCall(t.entityId, mode)));
+    const modeBusy = this.slow("mode");
     const shimmer = (text: string) => html`<span class="shimmer" ?data-active=${this._pending}>${text}</span>`;
     const targetText = targets.map(formatTemperature).join("–");
 
@@ -439,7 +606,7 @@ export class HearthThermostatCard extends LitElement {
     `;
 
     return html`
-      <ha-card ?data-off=${act.off} ?data-wide=${wide}>
+      <ha-card ?data-off=${act.off} ?data-wide=${wide} data-tone=${act.tone}>
         <span class="glow rest warm" ?data-on=${act.heating} aria-hidden="true"></span>
         <span class="glow rest cool" ?data-on=${act.cooling} aria-hidden="true"></span>
         <span class="glow flash warm" aria-hidden="true"></span>
@@ -448,15 +615,16 @@ export class HearthThermostatCard extends LitElement {
         <header>
           <h2 class="name">${t.name}</h2>
           <span class="end">
-            <button type="button" class="icon-button" @click=${this.moreInfo} aria-label=${`${t.name} history`} title="History">${icon("history")}</button>
+            <button type="button" class="icon-button" aria-haspopup="dialog" aria-expanded=${this._historyOpen ? "true" : "false"}
+              @click=${this.toggleHistory} aria-label=${`${t.name} temperature history`} title="History">${icon("history")}</button>
             ${presets || fans ? html`
               <button type="button" class="icon-button" aria-haspopup="dialog" aria-expanded=${this._sheetOpen ? "true" : "false"}
-                @click=${this.toggleSheet} aria-label=${`${t.name} presets and fan`} title="Presets and fan">${icon("options")}</button>` : nothing}
+                @click=${(event: Event) => this.flipPopover(".sheet", this._sheetOpen, event)} aria-label=${`${t.name} presets and fan`} title="Presets and fan">${icon("options")}</button>` : nothing}
             <span class="unit">°${t.unit}</span>
             ${canPower ? html`
               <button type="button" class="icon-button" aria-pressed=${act.off ? "false" : "true"} title=${t.mode === "off" ? "Turn on" : "Turn off"}
                 aria-label=${t.mode === "off" ? `Turn ${t.name} on` : `Turn ${t.name} off`}
-                @click=${() => this.run(() => this.call(powerCall(t, this.lastOn)))}>${icon("power")}</button>` : nothing}
+                @click=${() => setMode(String(powerCall(t, this.lastOn).data.hvac_mode))}>${icon("power")}</button>` : nothing}
           </span>
         </header>
 
@@ -466,18 +634,25 @@ export class HearthThermostatCard extends LitElement {
           <div role="radiogroup" aria-label="Mode" class="modes" ?data-icons=${iconModes}>
             ${modes.map(mode => html`
               <button type="button" role="radio" class="mode" data-mode=${mode} aria-checked=${t.mode === mode ? "true" : "false"}
-                aria-label=${modeLabel(mode, t.modes)} title=${modeLabel(mode, t.modes)} @click=${() => setMode(mode)}>
-                ${icon(MODE_ICONS[mode] ?? "auto", 18)}<span>${modeLabel(mode, t.modes)}</span>
+                aria-busy=${modeBusy && t.mode === mode ? "true" : nothing}
+                aria-label=${modeLabel(mode, t.modes)} title=${modeLabel(mode, t.modes)} @click=${() => t.mode !== mode && setMode(mode)}>
+                ${modeBusy && t.mode === mode ? html`<span class="spin"></span>` : icon(MODE_ICONS[mode] ?? "auto", 18)}<span>${modeLabel(mode, t.modes)}</span>
               </button>`)}
           </div>` : nothing}
 
         ${presets || fans ? html`
           <div class="sheet" popover="auto" role="dialog" aria-label=${`${t.name} presets and fan`}
             @toggle=${(event: ToggleEvent) => (this._sheetOpen = event.newState === "open")}>
-            ${presets ? this.chips("Preset", t.preset, t.presets, !t.available, settingName, preset => this.run(() => this.call(presetCall(t.entityId, preset)))) : nothing}
+            ${presets ? this.chips("Preset", t.preset, t.presets, !t.available, settingName,
+              preset => this.choose("preset", preset, () => this.call(presetCall(t.entityId, preset))), this.slow("preset")) : nothing}
             ${fans ? this.renderFan(t) : nothing}
             ${this._sheetOpen ? errorLine : nothing}
           </div>` : nothing}
+
+        <div class="history" popover="auto" role="dialog" aria-label=${`${t.name} temperature history`}
+          @toggle=${(event: ToggleEvent) => (this._historyOpen = event.newState === "open")}>
+          ${this._history ? this.renderHistory(t) : nothing}
+        </div>
       </ha-card>
     `;
   }

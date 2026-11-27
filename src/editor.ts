@@ -7,7 +7,7 @@ const SCHEMA = [
   { name: "name", selector: { text: {} } },
   {
     name: "layout",
-    selector: { select: { mode: "dropdown", options: [{ value: "dial", label: "Dial" }, { value: "arrows", label: "Arrows" }] } },
+    selector: { select: { mode: "dropdown", options: [{ value: "arrows", label: "Arrows" }, { value: "dial", label: "Dial" }] } },
   },
   {
     type: "grid",
@@ -31,7 +31,7 @@ const LABELS: Record<string, string> = {
   show_humidity: "Show humidity",
 };
 
-const DEFAULTS = { layout: "dial", show_modes: true, show_presets: true, show_fan: true, show_humidity: true };
+const DEFAULTS = { layout: "arrows", show_modes: true, show_presets: true, show_fan: true, show_humidity: true };
 
 /** The card's visual editor: Home Assistant's own form, so its entity picker and toggles look like every other card's. */
 export class HearthThermostatCardEditor extends LitElement {

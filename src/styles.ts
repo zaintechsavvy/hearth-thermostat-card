@@ -55,7 +55,11 @@ export const cardStyles = css`
     gap: 8px;
     padding: clamp(12px, 6cqi, 24px);
     color: var(--hearth-fg);
+    --hearth-tone: var(--hearth-fg);
   }
+
+  ha-card[data-tone="warm"] { --hearth-tone: var(--hearth-warm); }
+  ha-card[data-tone="cool"] { --hearth-tone: var(--hearth-cool); }
 
   .warning {
     color: var(--hearth-fg-2);
@@ -209,7 +213,8 @@ export const cardStyles = css`
   /* Modes */
   .modes {
     display: flex;
-    justify-content: center;
+    flex-wrap: wrap;
+    justify-content: flex-start;
     gap: 4px;
     min-width: 0;
     flex: none;
@@ -220,9 +225,8 @@ export const cardStyles = css`
     align-items: center;
     justify-content: center;
     gap: 6px;
-    flex: 1 1 auto;
+    flex: none;
     min-width: 0;
-    max-width: 132px;
     height: 36px;
     padding: 0 12px;
     border-radius: 999px;
@@ -234,7 +238,7 @@ export const cardStyles = css`
     transition: background-color var(--hearth-fast) var(--hearth-ease), color var(--hearth-fast) var(--hearth-ease);
   }
 
-  .modes[data-icons] .mode { padding: 0; max-width: 48px; }
+  .modes[data-icons] .mode { padding: 0; width: 44px; }
   .modes[data-icons] .mode span { display: none; }
 
   .mode[aria-checked="true"] { background: var(--hearth-fg); color: var(--hearth-bg); }
@@ -247,50 +251,46 @@ export const cardStyles = css`
   }
 
   .mode:active, .step:active:not(:disabled), .icon-button:active { transform: scale(.94); }
+  .step:active:not(:disabled) { transform: scale(.9); }
 
-  /* Arrows: either side of the reading on a narrow card, stacked to its right on a wide one. */
+  /* Arrows: the reading on the left, where its first digit always starts, and the arrows stacked to its right. */
   .arrows {
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "down readout up";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "readout up" "readout down";
     align-items: center;
-    justify-items: center;
-    gap: clamp(2px, 3cqi, 14px);
+    align-content: center;
+    gap: 0 12px;
     padding: 4px 0;
   }
 
-  .arrows .readout { grid-area: readout; display: grid; justify-items: center; gap: 2px; min-width: 0; max-width: 100%; }
-  .arrows .step[data-dir="up"] { grid-area: up; }
-  .arrows .step[data-dir="down"] { grid-area: down; }
+  .arrows .readout { grid-area: readout; display: grid; justify-items: start; gap: 2px; min-width: 0; max-width: 100%; }
+  .arrows .reading { justify-content: flex-start; font-size: clamp(40px, 15cqi, 64px); }
+  .arrows .status { text-align: start; }
+  .arrows .step[data-dir="up"] { grid-area: up; align-self: end; }
+  .arrows .step[data-dir="down"] { grid-area: down; align-self: start; }
 
   .step {
     display: grid;
     place-items: center;
-    width: clamp(40px, 14cqi, 56px);
-    height: clamp(40px, 14cqi, 52px);
+    width: 56px;
+    height: 44px;
+    margin-right: -8px;
     border-radius: 999px;
     color: var(--hearth-fg);
-    transition: background-color var(--hearth-fast) var(--hearth-ease), opacity var(--hearth-fast) var(--hearth-ease);
+    transition: background-color var(--hearth-fast) var(--hearth-ease), opacity var(--hearth-fast) var(--hearth-ease), transform var(--hearth-fast) var(--hearth-ease);
   }
 
   @media (hover: hover) {
     .step:hover:not(:disabled) { background: var(--hearth-quiet-hover); }
   }
 
-  .step:disabled, .round:disabled { opacity: .3; cursor: default; }
+  .step:disabled, .chev:disabled { opacity: .3; cursor: default; }
 
   @container card (min-width: 380px) {
-    .arrows {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "readout up" "readout down";
-      gap: 4px 16px;
-    }
-    .arrows .readout { justify-items: start; justify-self: start; }
-    .arrows .step { justify-self: end; }
-    .arrows .reading { font-size: clamp(44px, 13cqi, 64px); justify-content: flex-start; }
-    .arrows .status { text-align: start; font-size: 15px; }
+    .arrows .status { font-size: 15px; }
     .arrows .step { width: 64px; height: 48px; }
   }
 
@@ -362,7 +362,7 @@ export const cardStyles = css`
     overflow: visible;
   }
 
-  .track, .fill { fill: none; stroke-width: 14; stroke-linecap: round; }
+  .track, .fill { fill: none; stroke-width: 10; stroke-linecap: round; }
   .track { stroke: var(--hearth-track); }
   .fill { stroke: var(--dial-tone); transition: stroke var(--hearth-standard) var(--hearth-ease); }
 
@@ -379,22 +379,24 @@ export const cardStyles = css`
 
   .current { fill: var(--hearth-fg); stroke: var(--hearth-bg); stroke-width: 2; }
 
-  .handle {
+  .handle { outline: none; cursor: grab; }
+  .hit { fill: transparent; }
+
+  .knob {
     fill: oklch(99% 0 0);
     stroke: var(--dial-tone);
-    stroke-width: 4;
-    filter: drop-shadow(0 1px 3px oklch(0% 0 0 / .28));
+    stroke-width: 2.5;
+    filter: drop-shadow(0 1px 2px oklch(0% 0 0 / .3));
     transform-box: fill-box;
     transform-origin: center;
-    outline: none;
-    transition: transform var(--hearth-fast) var(--hearth-ease), stroke var(--hearth-standard) var(--hearth-ease);
+    transition: transform 220ms var(--hearth-ease), stroke var(--hearth-standard) var(--hearth-ease), fill var(--hearth-standard) var(--hearth-ease);
   }
 
-  .dial:not([data-tone="off"]) .handle[data-end="low"] { stroke: var(--hearth-warm); }
-  .dial:not([data-tone="off"]) .handle[data-end="high"] { stroke: var(--hearth-cool); }
-  .dial[data-dragging] .handle { transform: scale(1.18); }
-  .handle:focus-visible { stroke: var(--hearth-fg); stroke-width: 6; }
-  .dial[data-disabled] .handle { fill: oklch(92% 0 0); }
+  .dial:not([data-tone="off"]) .handle[data-end="low"] .knob { stroke: var(--hearth-warm); }
+  .dial:not([data-tone="off"]) .handle[data-end="high"] .knob { stroke: var(--hearth-cool); }
+  .dial[data-dragging] .knob { transform: scale(1.3); }
+  .handle:focus-visible .knob { stroke: var(--hearth-fg); stroke-width: 3.5; }
+  .dial[data-disabled] .knob { fill: oklch(92% 0 0); }
 
   .centre {
     position: absolute;
@@ -407,41 +409,42 @@ export const cardStyles = css`
     pointer-events: none;
   }
 
-  .centre .reading { font-size: 26cqi; margin-left: .25em; }
-  .centre .reading[data-range] { font-size: 13cqi; margin-left: .2em; }
+  /* The degree hangs off the digits, so the digits themselves sit on the dial's centre line. */
+  .centre .reading { position: relative; font-size: 26cqi; }
+  .centre .reading[data-range] { font-size: 13cqi; }
+  .centre .reading .degree { position: absolute; left: 100%; top: 0; margin: .12em 0 0 .02em; }
   .centre .action { color: var(--hearth-fg-2); font-size: clamp(11px, 5.6cqi, 15px); font-weight: 500; white-space: nowrap; }
   .centre .indoor-line { color: var(--hearth-fg-2); font-size: clamp(11px, 5.4cqi, 15px); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .centre .fan-note { font-size: clamp(10px, 5cqi, 13px); }
 
-  /* Minus and plus sit in the gap at the bottom of the arc, for a tap instead of a drag. */
+  /* Chevrons sit in the gap at the bottom of the arc, for a tap instead of a drag. */
   .buttons {
     position: absolute;
     left: 50%;
-    bottom: 4%;
+    bottom: 5%;
     display: flex;
-    gap: 8cqi;
+    gap: 6cqi;
     transform: translateX(-50%);
   }
 
-  .round {
+  .chev {
     display: grid;
     place-items: center;
-    width: clamp(34px, 17cqi, 48px);
+    width: clamp(40px, 17cqi, 48px);
     aspect-ratio: 1;
     border-radius: 50%;
-    background: var(--hearth-quiet);
-    color: var(--hearth-fg);
-    transition: background-color var(--hearth-fast) var(--hearth-ease), opacity var(--hearth-fast) var(--hearth-ease);
+    color: var(--hearth-fg-2);
+    transition: color var(--hearth-fast) var(--hearth-ease), background-color var(--hearth-fast) var(--hearth-ease), transform var(--hearth-fast) var(--hearth-ease), opacity var(--hearth-fast) var(--hearth-ease);
   }
 
   @media (hover: hover) {
-    .round:hover:not(:disabled) { background: var(--hearth-quiet-hover); }
+    .chev:hover:not(:disabled) { color: var(--hearth-fg); background: var(--hearth-quiet); }
   }
 
-  .round:active:not(:disabled) { background: oklch(50% 0 0 / .2); }
+  .chev:active:not(:disabled) { color: var(--hearth-fg); transform: scale(.88); }
 
   /* Presets and fan, in a sheet from the header; it sits in the top layer, so the card's rounded clip never cuts it. */
-  .sheet {
+  .sheet, .history {
     position: fixed;
     inset: auto;
     margin: 0;
@@ -459,6 +462,8 @@ export const cardStyles = css`
   }
 
   .sheet:popover-open { display: grid; gap: 16px; }
+  .history { width: min(400px, calc(100vw - 16px)); }
+  .history:popover-open { display: grid; gap: 12px; }
 
   .group { display: grid; gap: 8px; }
   .label { color: var(--hearth-fg-2); font-size: 12px; font-weight: 500; }
@@ -497,69 +502,164 @@ export const cardStyles = css`
 
   .chip[aria-checked="true"] .check { width: 14px; margin: 0 6px 0 -4px; opacity: 1; }
 
-  .fan { display: grid; gap: 12px; }
+  .fan { display: grid; gap: 14px; }
 
-  .run { display: grid; gap: 6px; padding-top: 4px; }
-  .run-head { display: flex; justify-content: space-between; font-size: 14px; }
-  .run-head output { color: var(--hearth-fg-2); font-variant-numeric: tabular-nums; }
+  .spin {
+    display: inline-block;
+    flex: none;
+    width: 12px;
+    height: 12px;
+    box-sizing: border-box;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
 
-  .slider { position: relative; height: 30px; --fill: 0%; }
+  .mode .spin { width: 16px; height: 16px; }
 
-  .slider input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    margin: 0;
-    background: transparent;
-    -webkit-appearance: none;
-    appearance: none;
+  @keyframes spin { to { transform: rotate(1turn); } }
+
+  .run { display: grid; gap: 2px; }
+  .run-value { display: grid; gap: 2px; margin-bottom: 4px; }
+  .run-value output { font-size: 24px; font-weight: 500; letter-spacing: -.01em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .run-value span { color: var(--hearth-fg-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+  /* The timer slider: a 44px hit area round a 10px track that fills in the card's tone. */
+  .stops {
+    position: relative;
+    height: 44px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
     cursor: pointer;
+    outline: none;
+    --thumb: 26px;
   }
 
-  .slider input::-webkit-slider-runnable-track {
-    height: 6px;
-    border-radius: 3px;
-    background: linear-gradient(90deg, var(--hearth-fg) var(--fill), var(--hearth-track) var(--fill));
+  .stops[aria-disabled] { cursor: default; opacity: .5; }
+
+  .rail {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--thumb) / 2);
+    right: calc(var(--thumb) / 2);
+    height: 10px;
+    margin-top: -5px;
   }
 
-  .slider input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--hearth-track); }
-  .slider input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--hearth-fg); }
+  .rail::before, .filled {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 5px;
+  }
 
-  .slider input::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 26px;
-    height: 26px;
-    margin-top: -10px;
+  .rail::before { left: calc(var(--thumb) / -2); right: calc(var(--thumb) / -2); background: var(--hearth-track); }
+
+  .filled {
+    left: calc(var(--thumb) / -2);
+    width: calc(var(--at) + var(--thumb) / 2);
+    background: var(--hearth-tone);
+    transition: width 140ms var(--hearth-ease), background-color var(--hearth-standard) var(--hearth-ease);
+  }
+
+  .dot {
+    position: absolute;
+    top: 50%;
+    width: 4px;
+    height: 4px;
+    margin: -2px 0 0 -2px;
+    border-radius: 50%;
+    background: var(--hearth-fg-2);
+    opacity: .45;
+    transition: background-color 140ms var(--hearth-ease), opacity 140ms var(--hearth-ease);
+  }
+
+  .dot[data-filled] { background: var(--hearth-bg); opacity: .7; }
+
+  .thumb {
+    position: absolute;
+    top: 50%;
+    left: var(--at);
+    width: var(--thumb);
+    height: var(--thumb);
+    margin: calc(var(--thumb) / -2) 0 0 calc(var(--thumb) / -2);
     border-radius: 50%;
     background: oklch(99% 0 0);
-    box-shadow: 0 1px 4px oklch(0% 0 0 / .3);
+    box-shadow: 0 1px 2px oklch(0% 0 0 / .2), 0 3px 10px oklch(0% 0 0 / .16), 0 0 0 .5px oklch(0% 0 0 / .08);
+    transition: left 140ms var(--hearth-ease), transform 180ms var(--hearth-ease);
   }
 
-  .slider input::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: oklch(99% 0 0); box-shadow: 0 1px 4px oklch(0% 0 0 / .3); }
-  .slider input:focus-visible { outline: none; }
-  .slider input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--hearth-fg); }
+  .stops[data-dragging] .thumb { transform: scale(1.12); }
+  .stops:focus-visible .thumb { box-shadow: 0 0 0 3px var(--hearth-bg), 0 0 0 5px var(--hearth-fg); }
 
-  .dots { position: absolute; inset: 0 13px; pointer-events: none; }
-  .dots span { position: absolute; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--hearth-fg-2); opacity: .6; }
-  .dots span[data-filled] { background: var(--hearth-bg); }
+  .stop-marks { position: relative; height: 16px; margin: -4px 13px 0; color: var(--hearth-fg-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .stop-marks span { position: absolute; transform: translateX(-50%); transition: color var(--hearth-fast) var(--hearth-ease); }
+  .stop-marks span:first-child { transform: none; margin-left: -6px; }
+  .stop-marks span:last-child { transform: none; right: -6px; left: auto !important; }
+  .stop-marks span[data-on] { color: var(--hearth-fg); }
 
-  .marks { position: relative; height: 16px; margin: 0 13px; color: var(--hearth-fg-2); font-size: 12px; }
-  .marks span { position: absolute; transform: translateX(-50%); }
+  /* History */
+  .history-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .history-head h3 { margin: 0; font-size: 16px; font-weight: 500; }
 
-  .running { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
-  .left { font-size: 14px; font-variant-numeric: tabular-nums; }
+  .segmented { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--hearth-quiet); }
 
-  .stop {
-    min-height: 36px;
-    padding: 0 16px;
+  .segmented button {
+    min-height: 28px;
+    padding: 0 12px;
     border-radius: 999px;
-    background: oklch(50% 0 0 / .1);
-    font-size: 14px;
+    color: var(--hearth-fg-2);
+    font-size: 13px;
     font-weight: 500;
+    transition: background-color var(--hearth-fast) var(--hearth-ease), color var(--hearth-fast) var(--hearth-ease);
   }
+
+  .segmented button[aria-checked="true"] { background: var(--hearth-bg); color: var(--hearth-fg); box-shadow: 0 1px 3px oklch(0% 0 0 / .14); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+  .stats div { display: grid; gap: 2px; }
+  .stats dt { color: var(--hearth-fg-2); font-size: 12px; }
+  .stats dd { margin: 0; font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  .scrub { position: absolute; top: 0; left: 0; right: 0; margin: 0; color: var(--hearth-fg); font-size: 12px; font-weight: 500; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
+
+  .chart { position: relative; aspect-ratio: 340 / 168; color: var(--hearth-tone); transition: opacity var(--hearth-standard) var(--hearth-ease); }
+  .chart[data-loading] svg { opacity: .5; }
+  .chart svg { display: block; width: 100%; height: 100%; overflow: visible; touch-action: pan-y; transition: opacity var(--hearth-standard) var(--hearth-ease); }
+  .chart .grid line { stroke: var(--hearth-track); stroke-width: 1; }
+  .chart .grid text { fill: var(--hearth-fg-2); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .chart .room-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart .area { fill: url(#hearth-area); stroke: none; }
+  .chart .target-line { fill: none; stroke: var(--hearth-fg-2); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .8; }
+  .chart .crosshair { stroke: var(--hearth-fg-2); stroke-width: 1; opacity: .5; }
+  .chart .hover-dot { fill: currentColor; stroke: var(--hearth-bg); stroke-width: 2; }
+
+  .chart-note {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 24px;
+    color: var(--hearth-fg-2);
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .history-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .legend { display: inline-flex; align-items: center; gap: 6px; color: var(--hearth-fg-2); font-size: 12px; }
+  .key { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--hearth-tone); }
+  .key.target { margin-left: 8px; border-top: 1.5px dashed var(--hearth-fg-2); }
+  .link { color: var(--primary-color, var(--hearth-fg)); font-size: 13px; font-weight: 500; }
 
   @media (hover: hover) {
-    .stop:hover:not(:disabled) { background: oklch(50% 0 0 / .18); }
+    .link:hover { text-decoration: underline; }
+    .segmented button:hover:not([aria-checked="true"]) { color: var(--hearth-fg); }
   }
 
   .note { color: var(--hearth-fg-2); font-size: 12px; line-height: 1.45; }
@@ -577,8 +677,9 @@ export const cardStyles = css`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    *, .glow, .strip, .fill, .handle, .ticks line, .chip, .check { transition: none !important; }
+    *, .glow, .strip, .fill, .knob, .ticks line, .chip, .check, .thumb, .filled { transition: none !important; }
     .shimmer[data-active] { animation: none; }
-    .dial[data-dragging] .handle, .mode:active, .step:active, .icon-button:active { transform: none; }
+    .spin { animation-duration: 2s; }
+    .dial[data-dragging] .knob, .stops[data-dragging] .thumb, .mode:active, .step:active, .icon-button:active, .chev:active { transform: none; }
   }
 `;

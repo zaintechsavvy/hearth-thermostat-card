@@ -7,7 +7,9 @@ import type { Tone } from "./climate";
 const SIZE = 240, C = SIZE / 2, R = 104, TICK_IN = R - 24, TICK_OUT = R - 16;
 /** A press this close to the centre, as a share of the radius, is on the reading, not the arc. */
 const DEAD_CENTRE = 0.42;
-const STIFFNESS = 520, DAMPING = 42;
+/** The handle's visible radius, and the invisible one round it that takes a finger. */
+const HANDLE_R = 8.5, HIT_R = 22;
+const STIFFNESS = 420, DAMPING = 40;
 
 export interface DialState {
   name: string;
@@ -23,7 +25,7 @@ export interface DialState {
   format: (value: number) => string;
 }
 
-interface Drag { pointer: number; index: number; values: number[] }
+interface Drag { pointer: number; index: number; values: number[]; angle: number }
 
 /**
  * A thermostat's setpoint on a 270 degree arc, cooler to the left and warmer to the right, dragged by its handle or set
@@ -36,6 +38,8 @@ export class DialController implements ReactiveController {
   private goal: number[] = [];
   private frame = 0;
   private last = 0;
+  private pending: { x: number; y: number; box: DOMRect; state: DialState } | null = null;
+  private moveFrame = 0;
   private readonly motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(
@@ -49,18 +53,29 @@ export class DialController implements ReactiveController {
 
   hostDisconnected() {
     cancelAnimationFrame(this.frame);
+    cancelAnimationFrame(this.moveFrame);
     this.frame = 0;
+    this.moveFrame = 0;
   }
 
+  /**
+   * Springs the shown angles to `goal`. While dragging, the dragged handle follows the finger itself, between the
+   * stops, and springs onto its stop once it is let go.
+   */
   private aim(goal: number[]) {
-    const changed = goal.length !== this.goal.length || goal.some((angle, index) => angle !== this.goal[index]);
     this.goal = goal;
-    if (!changed) return;
-    if (this.drag || this.motion.matches || this.shown.length !== goal.length) {
+    if (this.motion.matches || this.shown.length !== goal.length) {
       this.shown = [...goal];
       this.velocity = goal.map(() => 0);
       return;
     }
+    if (this.drag) {
+      const { index, angle } = this.drag;
+      this.shown = goal.map((to, at) => at === index ? angle : to);
+      this.velocity = goal.map(() => 0);
+      return;
+    }
+    if (this.shown.every((angle, index) => angle === goal[index])) return;
     if (!this.frame) {
       this.last = performance.now();
       this.frame = requestAnimationFrame(this.tick);
@@ -97,38 +112,64 @@ export class DialController implements ReactiveController {
     return next;
   }
 
-  private at(event: PointerEvent) {
-    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const dx = event.clientX - box.left - box.width / 2, dy = event.clientY - box.top - box.height / 2;
+  private at(x: number, y: number, box: DOMRect) {
+    const dx = x - box.left - box.width / 2, dy = y - box.top - box.height / 2;
     return { angle: pointAngle(dx, dy), distance: Math.hypot(dx, dy), radius: box.width / 2 };
+  }
+
+  /** Where the dragged handle shows: under the finger on the arc, short of the other end of a range. */
+  private follow(angle: number, values: number[], index: number, range: DialRange) {
+    const inArc = angle >= DIAL_START && angle <= DIAL_START + DIAL_SWEEP ? angle : valueToAngle(values[index], range);
+    if (values.length !== 2) return inArc;
+    const other = valueToAngle(values[1 - index], range);
+    return index === 0 ? Math.min(inArc, other) : Math.max(inArc, other);
   }
 
   private down(event: PointerEvent, state: DialState) {
     if (state.disabled || this.drag || !state.values.length || (event.target as Element).closest("button")) return;
-    const { angle, distance, radius } = this.at(event);
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const { angle, distance, radius } = this.at(event.clientX, event.clientY, box);
     if (distance < radius * DEAD_CENTRE) return;
     const index = state.values.length === 2
       ? Math.abs(angle - valueToAngle(state.values[0], state.range)) <= Math.abs(angle - valueToAngle(state.values[1], state.range)) ? 0 : 1
       : 0;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     const values = this.constrain(state.values, index, angleToValue(angle, state.range, state.values[index]));
-    this.drag = { pointer: event.pointerId, index, values };
+    this.drag = { pointer: event.pointerId, index, values, angle: this.follow(angle, values, index, state.range) };
     this.host.requestUpdate();
     this.onChange(values, false);
   }
 
+  /** Pointer moves are folded into one update a frame, so a fast drag never queues renders behind the finger. */
   private move(event: PointerEvent, state: DialState) {
-    const drag = this.drag;
-    if (drag?.pointer !== event.pointerId) return;
-    const value = angleToValue(this.at(event).angle, state.range, drag.values[drag.index]);
-    const values = this.constrain(drag.values, drag.index, value);
+    if (this.drag?.pointer !== event.pointerId) return;
+    this.pending = { x: event.clientX, y: event.clientY, box: (event.currentTarget as HTMLElement).getBoundingClientRect(), state };
+    this.moveFrame ||= requestAnimationFrame(() => {
+      this.moveFrame = 0;
+      this.apply();
+    });
+  }
+
+  private apply() {
+    const drag = this.drag, pending = this.pending;
+    this.pending = null;
+    if (!drag || !pending) return;
+    const { range } = pending.state;
+    const { angle } = this.at(pending.x, pending.y, pending.box);
+    const values = this.constrain(drag.values, drag.index, angleToValue(angle, range, drag.values[drag.index]));
+    drag.angle = this.follow(angle, values, drag.index, range);
+    this.host.requestUpdate();
     if (values[drag.index] === drag.values[drag.index]) return;
     drag.values = values;
+    navigator.vibrate?.(3);
     this.onChange(values, false);
   }
 
   private up(event: PointerEvent) {
     if (this.drag?.pointer !== event.pointerId) return;
+    cancelAnimationFrame(this.moveFrame);
+    this.moveFrame = 0;
+    this.apply();
     const { values } = this.drag;
     this.drag = null;
     this.host.requestUpdate();
@@ -175,19 +216,22 @@ export class DialController implements ReactiveController {
           ${marker ? svg`<circle class="current" aria-hidden="true" cx=${marker.x} cy=${marker.y} r="4" />` : nothing}
           ${angles.map((angle, index) => {
             const point = polar(C, C, R, angle);
-            return svg`<circle class="handle" data-end=${ends[index] ?? nothing} cx=${point.x} cy=${point.y} r="15"
+            return svg`<g class="handle" data-end=${ends[index] ?? nothing} transform="translate(${point.x.toFixed(2)} ${point.y.toFixed(2)})"
               role="slider" tabindex=${disabled ? -1 : 0} aria-label=${label(index)}
               aria-valuemin=${range.min} aria-valuemax=${range.max} aria-valuenow=${values[index]}
               aria-valuetext=${`${format(values[index])}°${state.unit}`} aria-disabled=${disabled ? "true" : nothing}
-              @keydown=${(event: KeyboardEvent) => this.key(event, state, index)} />`;
+              @keydown=${(event: KeyboardEvent) => this.key(event, state, index)}>
+              <circle class="hit" r=${HIT_R} />
+              <circle class="knob" r=${HANDLE_R} />
+            </g>`;
           })}
         </svg>
         <div class="centre">${centre}</div>
         <div class="buttons">
-          <button type="button" tabindex="-1" class="round" ?disabled=${disabled || !values.length || values[0] <= range.min}
-            @click=${() => this.onNudge(-1)} aria-label="Lower temperature">${icon("minus", 18)}</button>
-          <button type="button" tabindex="-1" class="round" ?disabled=${disabled || !values.length || values[values.length - 1] >= range.max}
-            @click=${() => this.onNudge(1)} aria-label="Raise temperature">${icon("plus", 18)}</button>
+          <button type="button" tabindex="-1" class="chev" ?disabled=${disabled || !values.length || values[0] <= range.min}
+            @click=${() => this.onNudge(-1)} aria-label="Lower temperature">${icon("down", 26)}</button>
+          <button type="button" tabindex="-1" class="chev" ?disabled=${disabled || !values.length || values[values.length - 1] >= range.max}
+            @click=${() => this.onNudge(1)} aria-label="Raise temperature">${icon("up", 26)}</button>
         </div>
       </div>
     `;

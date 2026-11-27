@@ -1,0 +1,26 @@
+{
+  "name": "hearth-thermostat-card",
+  "version": "1.0.0",
+  "description": "A thermostat card for Home Assistant with a draggable dial, from Hearth",
+  "license": "MIT",
+  "author": "Zain Pirani",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zaintechsavvy/hearth-thermostat-card.git"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lit": "^3.3.3"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  }
+}

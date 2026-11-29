@@ -1,31 +1,33 @@
 # Hearth Thermostat Card
 
-A thermostat card for Home Assistant, from [Hearth](https://github.com/zaintechsavvy/hearth). It shows the target big enough to read across the room, sets it with arrows or a dial, and keeps modes, presets, the fan and the temperature history one tap away.
+A thermostat card for Home Assistant, from [Hearth](https://github.com/zaintechsavvy/hearth). It shows the target big enough to read across the room, sets it with arrows or a dial, and keeps labelled modes, comfort presets, the fan and the temperature history one tap away.
 
-<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/arrows.png" width="420" alt="The arrows layout in the light and dark themes">
+<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/arrows.png" width="720" alt="The arrows layout in the light and dark themes">
 
-<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/dial.png" width="420" alt="The dial layout in the light and dark themes">
+<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/dial.png" width="600" alt="The dial layout in the light and dark themes">
 
 ## Features
 
 - **Arrows or a dial.** Arrows by default. The dial covers the thermostat's whole range; drag its handle, tap the arc, use the chevrons or the arrow keys.
-- **Instant feedback.** Modes, presets and the fan change on screen at once. A spinner appears only if the thermostat takes more than a moment, and a failure puts things back and says why.
-- **Fan timer.** Turn the fan on, then slide to run it for 10 minutes up to 12 hours, or leave it at the end to run until you turn it off.
+- **Instant feedback.** Modes, comfort presets and the fan change on screen at once. A spinner appears only if the thermostat takes more than a moment, and a failure puts things back and says why.
+- **Comfort presets.** Your thermostat's own presets, such as Home, Away, Eco and Sleep, as chips in the panel from the header.
+- **Fan timer.** One slider: Off, then 10 minutes up to 12 hours, then **Until I turn it off**.
 - **Temperature history.** The chart icon shows the room temperature and the target over the last day or week, with the low, average and high.
 - **Range thermostats.** In `heat_cool` the dial gets a handle for each end.
 - **Fits in.** Follows your theme in light and dark, and sizes itself for masonry and sections views. It has a visual editor.
 
-<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/fan.png" width="420" alt="The fan running for an hour, and running until it is turned off">
+<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/fan.png" width="560" alt="Comfort presets, and the fan slider at one hour and at Until I turn it off">
 
-<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/history.png" width="420" alt="The temperature over the last day, with the target as a dashed line">
+<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/history.png" width="560" alt="The temperature over the last day, with the target as a dashed line">
 
 ## Install
 
 ### HACS
 
-1. In HACS, open the menu (⋮) and choose **Custom repositories**.
-2. Add `https://github.com/zaintechsavvy/hearth-thermostat-card` with the type **Dashboard**.
-3. Find **Hearth Thermostat Card**, download it, and reload the browser when HACS asks.
+1. In HACS, search for **Hearth Thermostat Card**.
+2. Download it, and reload the browser when HACS asks.
+
+If it doesn't show up in the search, add it as a custom repository: in HACS, open the menu (⋮), choose **Custom repositories**, and add `https://github.com/zaintechsavvy/hearth-thermostat-card` with the type **Dashboard**. Then search again.
 
 ### Manually
 
@@ -48,11 +50,11 @@ entity: climate.living_room
 | `name` | the entity's name | The name in the header. |
 | `layout` | `arrows` | `arrows`, or `dial` for a dial you drag. |
 | `show_modes` | `true` | The row of mode buttons. |
-| `show_presets` | `true` | Presets in the panel from the header. |
+| `show_presets` | `true` | Comfort presets in the panel from the header. |
 | `show_fan` | `true` | Fan modes and the fan timer in the panel. |
 | `show_humidity` | `true` | Indoor humidity beside the temperature. |
 
-A dial without presets or the fan:
+A dial without comfort presets or the fan:
 
 ```yaml
 type: custom:hearth-thermostat-card
@@ -67,9 +69,9 @@ In a sections view the arrows card is 12 columns by 4 rows, and the dial 12 by 8
 
 ## The fan timer
 
-The fan section shows **Auto** (or **Off**) and **On**. On starts the fan with no timer; move the slider to choose when it turns itself off. Choosing Auto stops it.
+The fan section is one slider. **Off** puts the fan back to its resting mode (`auto`, or `off` if it has no auto). The stops from **10 min** to **12 h** run it for that long and show when it turns off. **Until I turn it off** turns it on with no timer. The slider opens where the fan is, and a change is sent when you let go. A fan with more modes, such as `low` or `high`, also shows them as chips under the slider.
 
-Google Nest times its own fan, so the card calls `nest.set_fan_timer`. For other thermostats Home Assistant runs a short script that waits, then puts the fan back. It keeps running after you close the page but not through a restart of Home Assistant, and it needs an **administrator** account. Hearth uses the same names, so a timer started in either shows in both.
+Google Nest times its own fan, so the card calls `nest.set_fan_timer`. For other thermostats Home Assistant runs a short script that waits, then puts the fan back. It keeps running after you close the page but not through a restart of Home Assistant, and it needs an **administrator** account. The countdown is kept in your Home Assistant user's frontend data, so it survives a reload; the card never creates entities.
 
 ## Develop
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FAN_MARKS, FAN_STOPS, UNTIL_OFF, fanDuration, fanMinutesLeft, fanRest, fanStopLabel, fanStopMark, fanTimeable, fanTimerMarker, fanTimerScript,
+  FAN_MARKS, FAN_OFF, FAN_STOPS, UNTIL_OFF, fanStopFor, fanDuration, fanMinutesLeft, fanRest, fanStopLabel, fanStopMark, fanTimeable, fanTimerScript,
   nearestFanIndex, nestFanTimeout,
 } from "../src/fan-timer";
 
@@ -25,20 +25,28 @@ describe("the fan timer", () => {
     expect(fanTimeable(["on_low", "on_high", "auto_low"])).toBe(false);
   });
 
-  it("stops from ten minutes to twelve hours, then until it is turned off", () => {
-    expect(FAN_STOPS).toEqual([10, 20, 30, 40, 50, 60, 120, 240, 480, 720, null]);
-    expect(fanStopLabel(4)).toBe("50 min");
+  it("stops at off, then ten minutes to twelve hours, then until it is turned off", () => {
+    expect(FAN_STOPS).toEqual([0, 10, 30, 60, 120, 240, 480, 720, null]);
+    expect(fanStopLabel(0)).toBe("Off");
+    expect(fanStopLabel(2)).toBe("30 min");
     expect(fanStopLabel(UNTIL_OFF)).toBe("Until I turn it off");
-    expect(FAN_MARKS.map(fanStopMark)).toEqual(["10m", "1h", "4h", "12h", "∞"]);
+    expect(FAN_MARKS.map(fanStopMark)).toEqual(["Off", "10m", "30m", "1h", "2h", "4h", "8h", "12h", "∞"]);
   });
 
-  it("opens the slider at the step nearest the time left", () => {
+  it("opens the slider at the timed stop nearest the time left", () => {
     expect(nearestFanIndex(28)).toBe(2);
-    expect(nearestFanIndex(200)).toBe(7);
+    expect(nearestFanIndex(200)).toBe(5);
+    expect(nearestFanIndex(1)).toBe(1);
   });
 
-  it("shares Hearth's marker and Nest's sensor names", () => {
-    expect(fanTimerMarker("climate.hall")).toBe("sensor.hearth_fan_timer_hall");
+  it("rests at off while idle, at the timer while timed, and at the far end with no timer", () => {
+    expect(fanStopFor("auto", null)).toBe(FAN_OFF);
+    expect(fanStopFor("low", null)).toBe(FAN_OFF);
+    expect(fanStopFor("on", 55)).toBe(3);
+    expect(fanStopFor("on", null)).toBe(UNTIL_OFF);
+  });
+
+  it("reads Nest's own fan timer sensor", () => {
     expect(nestFanTimeout("climate.hall")).toBe("sensor.hall_fan_timer_timeout");
   });
 

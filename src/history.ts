@@ -14,6 +14,8 @@ export interface ClimateHistory {
   targets: HistoryPoint[][];
 }
 
+export type HistoryRows = HistoryRow[];
+
 export interface HistoryStats { low: number; average: number; high: number }
 
 /** One state as Home Assistant's history API sends it, compressed (`s`, `a`, `lu`) or in full. */
@@ -37,6 +39,12 @@ export const historyRequest = (entityId: string, range: HistoryRange, now: numbe
   no_attributes: false,
   significant_changes_only: false,
 });
+
+/** The same history from the REST API, which some setups answer when the WebSocket command fails. */
+export const historyPath = (entityId: string, range: HistoryRange, now: number) =>
+  `history/period/${new Date(now - RANGE_MS[range]).toISOString()}?${new URLSearchParams({
+    filter_entity_id: entityId, end_time: new Date(now).toISOString(), significant_changes_only: "0",
+  })}`;
 
 const num = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
 

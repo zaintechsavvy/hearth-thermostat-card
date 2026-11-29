@@ -452,8 +452,9 @@ export const cardStyles = css`
     margin: 0;
     box-sizing: border-box;
     width: min(340px, calc(100vw - 16px));
-    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
     overflow: auto;
+    overscroll-behavior: contain;
     padding: 16px;
     border: 0;
     border-radius: min(var(--ha-card-border-radius, 24px), 24px);
@@ -524,7 +525,9 @@ export const cardStyles = css`
 
   .run { display: grid; gap: 2px; }
   .run-value { display: grid; gap: 2px; margin-bottom: 4px; }
-  .run-value output { font-size: 24px; font-weight: 500; letter-spacing: -.01em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .run-value output { display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 500; letter-spacing: -.01em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .run-value output .spin { width: 16px; height: 16px; }
+  .run .label { margin-bottom: 2px; }
   .run-value span { color: var(--hearth-fg-2); font-size: 13px; font-variant-numeric: tabular-nums; }
 
   /* The timer slider: a 44px hit area round a 10px track that fills in the card's tone. */
@@ -598,7 +601,7 @@ export const cardStyles = css`
   .stops[data-dragging] .thumb { transform: scale(1.12); }
   .stops:focus-visible .thumb { box-shadow: 0 0 0 3px var(--hearth-bg), 0 0 0 5px var(--hearth-fg); }
 
-  .stop-marks { position: relative; height: 16px; margin: -4px 13px 0; color: var(--hearth-fg-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .stop-marks { position: relative; height: 16px; margin: -4px 13px 0; color: var(--hearth-fg-2); font-size: 11px; font-variant-numeric: tabular-nums; }
   .stop-marks span { position: absolute; transform: translateX(-50%); transition: color var(--hearth-fast) var(--hearth-ease); }
   .stop-marks span:first-child { transform: none; margin-left: -6px; }
   .stop-marks span:last-child { transform: none; right: -6px; left: auto !important; }
@@ -644,14 +647,18 @@ export const cardStyles = css`
     position: absolute;
     inset: 0;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
     padding: 0 24px;
     color: var(--hearth-fg-2);
     font-size: 13px;
     text-align: center;
   }
+
+  .chart-note p { display: flex; align-items: center; gap: 8px; margin: 0; }
+  .chart-note small { max-width: 100%; font-size: 11px; opacity: .8; overflow-wrap: anywhere; }
 
   .history-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .legend { display: inline-flex; align-items: center; gap: 6px; color: var(--hearth-fg-2); font-size: 12px; }

@@ -26,7 +26,7 @@ const LABELS: Record<string, string> = {
   name: "Name",
   layout: "Layout",
   show_modes: "Show modes",
-  show_presets: "Show presets",
+  show_presets: "Show comfort presets",
   show_fan: "Show fan",
   show_humidity: "Show humidity",
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chartScale, timeTicks } from "../src/history-chart";
-import { historyRequest, historyStats, parseHistory, valueAt } from "../src/history";
+import { historyPath, historyRequest, historyStats, parseHistory, valueAt } from "../src/history";
 
 const at = (minutes: number) => Date.parse("2026-01-01T10:00:00Z") + minutes * 60_000;
 const row = (minutes: number, s: string, a: Record<string, unknown>) => ({ s, a, lu: at(minutes) / 1000 });
@@ -16,6 +16,12 @@ describe("the temperature history", () => {
       no_attributes: false,
       significant_changes_only: false,
     });
+  });
+
+  it("asks the REST API for the same period when the WebSocket fails", () => {
+    expect(historyPath("climate.hall", "24h", at(0))).toBe(
+      `history/period/${new Date(at(-1440)).toISOString()}?filter_entity_id=climate.hall&end_time=${encodeURIComponent(new Date(at(0)).toISOString())}&significant_changes_only=0`,
+    );
   });
 
   it("reads the room and the setpoint, carried on to the end, with no setpoint while off", () => {

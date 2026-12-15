@@ -12,6 +12,7 @@ export const cardStyles = css`
     --hearth-quiet-hover: oklch(50% 0 0 / .16);
     --hearth-track: oklch(50% 0 0 / .14);
     --hearth-tick: oklch(50% 0 0 / .2);
+    --hearth-rim: oklch(100% 0 0 / .6);
     --hearth-ease: cubic-bezier(.2, 0, 0, 1);
     --hearth-fast: 160ms;
     --hearth-standard: 280ms;
@@ -22,6 +23,7 @@ export const cardStyles = css`
   :host([dark]) {
     --hearth-track: oklch(100% 0 0 / .1);
     --hearth-tick: oklch(100% 0 0 / .16);
+    --hearth-rim: oklch(100% 0 0 / .1);
   }
 
   button {
@@ -56,6 +58,22 @@ export const cardStyles = css`
     padding: clamp(12px, 6cqi, 24px);
     color: var(--hearth-fg);
     --hearth-tone: var(--hearth-fg);
+  }
+
+  /* Frosted: the theme's own card colour, thinned so the dashboard shows through blurred, with a highlight along the top edge. */
+  ha-card[data-surface="frosted"] {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--hearth-bg) 78%, transparent), color-mix(in srgb, var(--hearth-bg) 66%, transparent));
+    -webkit-backdrop-filter: var(--ha-card-backdrop-filter, blur(24px) saturate(160%));
+    backdrop-filter: var(--ha-card-backdrop-filter, blur(24px) saturate(160%));
+  }
+
+  ha-card[data-surface="frosted"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 1px 0 var(--hearth-rim);
+    pointer-events: none;
   }
 
   ha-card[data-tone="warm"] { --hearth-tone: var(--hearth-warm); }

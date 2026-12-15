@@ -676,7 +676,7 @@ export class HearthThermostatCard extends LitElement {
     `;
 
     return html`
-      <ha-card ?data-off=${act.off} ?data-wide=${wide} data-tone=${act.tone} data-layout=${config.layout} style=${scaled ? `width: ${PREVIEW_WIDTH}px; zoom: ${this._size.width / PREVIEW_WIDTH}` : nothing}>
+      <ha-card ?data-off=${act.off} ?data-wide=${wide} data-tone=${act.tone} data-layout=${config.layout} data-surface=${config.surface} style=${scaled ? `width: ${PREVIEW_WIDTH}px; zoom: ${this._size.width / PREVIEW_WIDTH}` : nothing}>
         <span class="glow rest warm" ?data-on=${act.heating} ?data-hint=${!act.heating && act.tone === "warm"} aria-hidden="true"></span>
         <span class="glow rest cool" ?data-on=${act.cooling} ?data-hint=${!act.cooling && act.tone === "cool"} aria-hidden="true"></span>
         <span class="glow flash warm" aria-hidden="true"></span>

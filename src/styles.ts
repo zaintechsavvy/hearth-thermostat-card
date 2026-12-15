@@ -231,7 +231,7 @@ export const cardStyles = css`
     gap: 6px;
     flex: none;
     min-width: 0;
-    height: 36px;
+    height: 34px;
     padding: 0 12px;
     border-radius: 999px;
     background: var(--hearth-quiet);
@@ -239,10 +239,10 @@ export const cardStyles = css`
     font-size: 14px;
     font-weight: 500;
     white-space: nowrap;
-    transition: background-color var(--hearth-fast) var(--hearth-ease), color var(--hearth-fast) var(--hearth-ease);
+    transition: background-color var(--hearth-fast) var(--hearth-ease), color var(--hearth-fast) var(--hearth-ease), transform var(--hearth-fast) var(--hearth-ease);
   }
 
-  .modes[data-icons] .mode { padding: 0; width: 44px; }
+  .modes[data-icons] .mode { padding: 0; width: 42px; }
   .modes[data-icons] .mode span { display: none; }
 
   .mode[aria-checked="true"] { background: var(--hearth-fg); color: var(--hearth-bg); }

@@ -633,7 +633,7 @@ export class HearthThermostatCard extends LitElement {
     const canPower = t.modes.includes("off") && modes.length > 0;
     const presets = config.show_presets && t.presets.length > 0;
     const fans = config.show_fan && t.fanModes.length > 0;
-    const modesWidth = modes.reduce((total, mode) => total + 52 + modeLabel(mode, t.modes).length * 7.5, 0);
+    const modesWidth = modes.reduce((total, mode) => total + 50 + modeLabel(mode, t.modes).length * 7.5, 0);
     const iconModes = width > 0 && width - 48 < modesWidth;
     const setMode = (mode: string) => this.choose("mode", mode, () => this.call(modeCall(t.entityId, mode)));
     const modeBusy = this.slow("mode");
@@ -668,10 +668,10 @@ export class HearthThermostatCard extends LitElement {
     ` : html`
       <div class="arrows">
         <button type="button" class="step" data-dir="down" ?disabled=${act.off || !targets.length || targets[0] <= t.min}
-          @click=${() => this.nudge(-1)} aria-label="Lower temperature">${icon("down", 30)}</button>
+          @click=${() => this.nudge(-1)} aria-label="Lower temperature">${icon("down", 28, 1.5)}</button>
         <div class="readout">${this.reading(targets, t.unit)}${statusLine}${fanLine}</div>
         <button type="button" class="step" data-dir="up" ?disabled=${act.off || !targets.length || targets[targets.length - 1] >= t.max}
-          @click=${() => this.nudge(1)} aria-label="Raise temperature">${icon("up", 30)}</button>
+          @click=${() => this.nudge(1)} aria-label="Raise temperature">${icon("up", 28, 1.5)}</button>
       </div>
     `;
 
@@ -706,7 +706,7 @@ export class HearthThermostatCard extends LitElement {
               <button type="button" role="radio" class="mode" data-mode=${mode} aria-checked=${t.mode === mode ? "true" : "false"}
                 aria-busy=${modeBusy && t.mode === mode ? "true" : nothing}
                 aria-label=${modeLabel(mode, t.modes)} title=${modeLabel(mode, t.modes)} @click=${() => t.mode !== mode && setMode(mode)}>
-                ${modeBusy && t.mode === mode ? html`<span class="spin"></span>` : icon(MODE_ICONS[mode] ?? "auto", 18)}<span>${modeLabel(mode, t.modes)}</span>
+                ${modeBusy && t.mode === mode ? html`<span class="spin"></span>` : icon(MODE_ICONS[mode] ?? "auto", 16)}<span>${modeLabel(mode, t.modes)}</span>
               </button>`)}
           </div>` : nothing}
 

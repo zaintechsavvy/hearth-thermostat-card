@@ -2,6 +2,8 @@
 
 A thermostat card for Home Assistant, from [Hearth](https://github.com/zaintechsavvy/hearth). It shows the target big enough to read across the room, sets it with arrows or a dial, and keeps labelled modes, comfort presets, the fan and the temperature history one tap away.
 
+<img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/glow.gif" width="528" alt="Raising the target brings a warm glow down from the top of the card; lowering it brings a cool glow up from the bottom">
+
 <img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/arrows.png" width="720" alt="The arrows layout in the light and dark themes">
 
 <img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/dial.png" width="600" alt="The dial layout in the light and dark themes">

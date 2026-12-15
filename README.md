@@ -9,12 +9,13 @@ A thermostat card for Home Assistant, from [Hearth](https://github.com/zaintechs
 ## Features
 
 - **Arrows or a dial.** Arrows by default. The dial covers the thermostat's whole range; drag its handle, tap the arc, use the chevrons or the arrow keys.
+- **A glow that answers.** Raising the target sends a warm light down from the top of the card and lowering it a cool light up from the bottom. While it heats or cools the light stays, and a heat or cool mode that is holding keeps a faint wash of its colour.
 - **Instant feedback.** Modes, comfort presets and the fan change on screen at once. A spinner appears only if the thermostat takes more than a moment, and a failure puts things back and says why.
 - **Comfort presets.** Your thermostat's own presets, such as Home, Away, Eco and Sleep, as chips in the panel from the header.
 - **Fan timer.** One slider: Off, then 10 minutes up to 12 hours, then **Until I turn it off**.
 - **Temperature history.** The chart icon shows the room temperature and the target over the last day or week, with the low, average and high.
 - **Range thermostats.** In `heat_cool` the dial gets a handle for each end.
-- **Fits in.** Follows your theme in light and dark, and sizes itself for masonry and sections views. It has a visual editor.
+- **Fits in.** A frosted surface made from your theme's card colour, in light and dark, so a dashboard wallpaper shows through blurred. It sizes itself for masonry and sections views, honours reduced motion, and has a visual editor.
 
 <img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/fan.png" width="560" alt="Comfort presets, and the fan slider at one hour and at Until I turn it off">
 
@@ -49,6 +50,7 @@ entity: climate.living_room
 | `entity` | required | A `climate` entity. |
 | `name` | the entity's name | The name in the header. |
 | `layout` | `arrows` | `arrows`, or `dial` for a dial you drag. |
+| `surface` | `frosted` | `frosted` thins your theme's card colour and blurs what is behind it; `solid` draws the card colour as it is. |
 | `show_modes` | `true` | The row of mode buttons. |
 | `show_presets` | `true` | Comfort presets in the panel from the header. |
 | `show_fan` | `true` | Fan modes and the fan timer in the panel. |
@@ -66,6 +68,8 @@ show_fan: false
 ```
 
 In a sections view the arrows card is 12 columns by 4 rows, and the dial 12 by 8.
+
+A theme can set `ha-card-backdrop-filter` to change the frosted blur, for example `blur(40px) saturate(180%)`, or `none`.
 
 ## The fan timer
 

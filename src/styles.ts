@@ -66,7 +66,7 @@ export const cardStyles = css`
     font-size: 14px;
   }
 
-  /* Warm light from the top while heating, cool from the bottom while cooling; the flashes pulse once on a change. */
+  /* Warm light from the top while heating, cool from the bottom while cooling, and a faint wash of either while a heat or cool mode holds; the flashes pulse once on a change. */
   .glow {
     position: absolute;
     inset: 0;
@@ -77,6 +77,7 @@ export const cardStyles = css`
   }
 
   .glow.rest[data-on] { opacity: .42; }
+  .glow.rest[data-hint] { opacity: .16; }
 
   .glow.warm {
     background:
@@ -93,6 +94,7 @@ export const cardStyles = css`
   .glow.flash { mix-blend-mode: plus-lighter; transition: none; }
   :host([dark]) .glow.flash { mix-blend-mode: screen; }
   :host([dark]) .glow.rest[data-on] { opacity: .3; }
+  :host([dark]) .glow.rest[data-hint] { opacity: .12; }
 
   header {
     display: flex;
@@ -145,7 +147,7 @@ export const cardStyles = css`
     justify-content: center;
     font-size: clamp(40px, 22cqi, 72px);
     font-weight: 400;
-    letter-spacing: -.035em;
+    letter-spacing: -.03em;
     line-height: 1;
     font-variant-numeric: tabular-nums;
     transition: opacity var(--hearth-standard) var(--hearth-ease);
@@ -164,7 +166,7 @@ export const cardStyles = css`
   .strip {
     display: flex;
     flex-direction: column;
-    transition: transform 450ms cubic-bezier(.3, 1.3, .5, 1);
+    transition: transform 450ms var(--hearth-ease);
   }
 
   .strip > span { height: 1em; }
@@ -333,7 +335,7 @@ export const cardStyles = css`
   }
 
   .side .caption { color: var(--hearth-fg-2); font-size: 14px; }
-  .side .indoor { display: flex; align-items: flex-start; font-size: clamp(36px, 14cqi, 72px); letter-spacing: -.035em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .side .indoor { display: flex; align-items: flex-start; font-size: clamp(36px, 14cqi, 72px); letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
   .side .status { text-align: start; }
 
   .dial {

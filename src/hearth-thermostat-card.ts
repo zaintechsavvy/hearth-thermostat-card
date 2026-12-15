@@ -295,13 +295,20 @@ export class HearthThermostatCard extends LitElement {
     }
   }
 
+  /** Pulses the warm light for a raise and the cool one for a drop, each picking up from wherever a previous pulse left it. */
   private pulse(direction: 1 | -1) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const glow = this.renderRoot.querySelector<HTMLElement>(`.glow.flash.${direction > 0 ? "warm" : "cool"}`);
-    const other = this.renderRoot.querySelector<HTMLElement>(`.glow.flash.${direction > 0 ? "cool" : "warm"}`);
-    other?.getAnimations().forEach(animation => animation.cancel());
-    glow?.getAnimations().forEach(animation => animation.cancel());
-    glow?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 0.6, offset: 0.45 }, { opacity: 0 }], { duration: 1900, easing: "ease-out" });
+    const [glow, other] = (direction > 0 ? ["warm", "cool"] : ["cool", "warm"])
+      .map(tone => this.renderRoot.querySelector<HTMLElement>(`.glow.flash.${tone}`));
+    if (!glow || !other) return;
+    const restart = (element: HTMLElement) => {
+      const from = Number(getComputedStyle(element).opacity);
+      element.getAnimations().forEach(animation => animation.cancel());
+      return from;
+    };
+    const fading = restart(other);
+    if (fading > 0) other.animate([{ opacity: fading }, { opacity: 0 }], { duration: 400, easing: "ease-out" });
+    glow.animate([{ opacity: restart(glow) }, { opacity: 1, offset: 0.1 }, { opacity: 0.6, offset: 0.45 }, { opacity: 0 }], { duration: 1900, easing: "ease-out" });
   }
 
   private nativeFanTimer() {
@@ -670,8 +677,8 @@ export class HearthThermostatCard extends LitElement {
 
     return html`
       <ha-card ?data-off=${act.off} ?data-wide=${wide} data-tone=${act.tone} data-layout=${config.layout} style=${scaled ? `width: ${PREVIEW_WIDTH}px; zoom: ${this._size.width / PREVIEW_WIDTH}` : nothing}>
-        <span class="glow rest warm" ?data-on=${act.heating} aria-hidden="true"></span>
-        <span class="glow rest cool" ?data-on=${act.cooling} aria-hidden="true"></span>
+        <span class="glow rest warm" ?data-on=${act.heating} ?data-hint=${!act.heating && act.tone === "warm"} aria-hidden="true"></span>
+        <span class="glow rest cool" ?data-on=${act.cooling} ?data-hint=${!act.cooling && act.tone === "cool"} aria-hidden="true"></span>
         <span class="glow flash warm" aria-hidden="true"></span>
         <span class="glow flash cool" aria-hidden="true"></span>
 

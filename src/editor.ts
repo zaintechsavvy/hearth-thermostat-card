@@ -1,5 +1,5 @@
 import { LitElement, html, nothing } from "lit";
-import type { CardConfig } from "./config";
+import { layoutName, type CardConfig } from "./config";
 import type { Hass } from "./types";
 
 const SCHEMA = [
@@ -7,7 +7,17 @@ const SCHEMA = [
   { name: "name", selector: { text: {} } },
   {
     name: "layout",
-    selector: { select: { mode: "dropdown", options: [{ value: "arrows", label: "Arrows" }, { value: "dial", label: "Dial" }] } },
+    selector: {
+      select: {
+        mode: "dropdown",
+        options: [
+          { value: "compact", label: "Compact: plus and minus" },
+          { value: "wide", label: "Wide: arrows beside the target" },
+          { value: "large", label: "Large: dial over the modes" },
+          { value: "wide_large", label: "Wide large: dial beside the modes" },
+        ],
+      },
+    },
   },
   {
     name: "surface",
@@ -36,7 +46,7 @@ const LABELS: Record<string, string> = {
   show_humidity: "Show humidity",
 };
 
-const DEFAULTS = { layout: "arrows", surface: "frosted", show_modes: true, show_presets: true, show_fan: true, show_humidity: true };
+const DEFAULTS = { layout: "wide", surface: "frosted", show_modes: true, show_presets: true, show_fan: true, show_humidity: true };
 
 /** The card's visual editor: Home Assistant's own form, so its entity picker and toggles look like every other card's. */
 export class HearthThermostatCardEditor extends LitElement {
@@ -51,7 +61,7 @@ export class HearthThermostatCardEditor extends LitElement {
 
   protected render() {
     if (!this.hass || !this._config) return nothing;
-    return html`<ha-form .hass=${this.hass} .data=${{ ...DEFAULTS, ...this._config }} .schema=${SCHEMA}
+    return html`<ha-form .hass=${this.hass} .data=${{ ...DEFAULTS, ...this._config, layout: layoutName(this._config.layout) ?? this._config.layout ?? DEFAULTS.layout }} .schema=${SCHEMA}
       .computeLabel=${(item: { name: string }) => LABELS[item.name] ?? item.name}
       @value-changed=${this.changed}></ha-form>`;
   }

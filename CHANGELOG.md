@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+- Four layouts from Hearth's thermostat tiles, chosen with `layout` or in the visual editor: `compact`, `wide`, `large` and `wide_large`.
+- `compact` is the target over the name and state, with power in its corner and minus and plus along the bottom. It leaves out the history, comfort presets, the fan and the modes.
+- `wide_large` sets the dial as large as the card's height allows, with the modes stacked beside it.
+- `wide` is the default and the old `arrows` look; `large` is the old `dial`. Both old names still work, so existing cards look the same.
+- Each layout has its own default size in a sections view.
+
 ## 1.3.0
 
 - The card's look follows Hearth's native thermostat tile more closely.

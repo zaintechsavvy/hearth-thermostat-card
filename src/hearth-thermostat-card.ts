@@ -4,7 +4,7 @@ import {
   MODE_ORDER, activity, fanModeCall, formatTemperature, modeCall, modeLabel, nudge, powerCall, presetCall, readThermostat,
   sameTargets, settingName, temperatureCall, type Thermostat,
 } from "./climate";
-import { resolveConfig, type CardConfig, type ResolvedConfig } from "./config";
+import { LAYOUT_SIZES, resolveConfig, type CardConfig, type ResolvedConfig } from "./config";
 import { DialController } from "./dial";
 import {
   FAN_MARKS, FAN_OFF, FAN_STOPS, FAN_TIMER_EVENT, fanDuration, fanMinutesLeft, fanRest, fanStopFor, fanStopLabel, fanStopMark, fanTimeable,
@@ -122,13 +122,11 @@ export class HearthThermostatCard extends LitElement {
   }
 
   getCardSize() {
-    return this._config?.layout === "arrows" ? 4 : 8;
+    return LAYOUT_SIZES[this._config?.layout ?? "wide"].cardSize;
   }
 
   getGridOptions() {
-    return this._config?.layout === "arrows"
-      ? { columns: 12, rows: 4, min_columns: 6, min_rows: 3 }
-      : { columns: 12, rows: 8, min_columns: 6, min_rows: 6 };
+    return LAYOUT_SIZES[this._config?.layout ?? "wide"].grid;
   }
 
   connectedCallback() {
@@ -618,10 +616,12 @@ export class HearthThermostatCard extends LitElement {
 
     const targets = this._draft ?? t.targets;
     const act = activity(t, targets);
-    const dial = config.layout === "dial";
+    const layout = config.layout;
+    const dial = layout === "large" || layout === "wide_large";
+    const stacked = layout === "wide_large";
     const scaled = this.inPicker && this._size.width > 0 && this._size.width < PREVIEW_WIDTH;
     const width = scaled ? PREVIEW_WIDTH : this._size.width;
-    const wide = dial && !scaled && this._size.height > 0 && this._size.width / this._size.height > 1.45;
+    const wide = layout === "large" && !scaled && this._size.height > 0 && this._size.width / this._size.height > 1.45;
     const range = { min: t.min, max: t.max, step: t.step };
     const until = config.show_fan ? this.fanUntil(t) : null;
     const fanLeft = until ? fanMinutesLeft(until) : null;
@@ -642,8 +642,50 @@ export class HearthThermostatCard extends LitElement {
 
     const fanLine = fanNote ? html`<span class="fan-note">${icon("fan", 13)}${fanNote}</span>` : nothing;
     const errorLine = this._error ? html`<p class="status error" role="alert">${this._error}</p>` : nothing;
+    const setting = this._pending && targets.length ? `Setting to ${targetText}°` : null;
     const statusLine = this._error ? errorLine
-      : html`<p class="status" aria-live="polite">${shimmer(this._pending && targets.length ? `Setting to ${targetText}°` : status)}</p>`;
+      : html`<p class="status" aria-live="polite">${shimmer(setting ?? status)}</p>`;
+    const power = canPower ? html`
+      <button type="button" class="icon-button power" aria-pressed=${act.off ? "false" : "true"} title=${t.mode === "off" ? "Turn on" : "Turn off"}
+        aria-label=${t.mode === "off" ? `Turn ${t.name} on` : `Turn ${t.name} off`}
+        @click=${() => setMode(String(powerCall(t, this.lastOn).data.hvac_mode))}>${icon("power")}</button>` : nothing;
+    const glows = html`
+      <span class="glow rest warm" ?data-on=${act.heating} ?data-hint=${!act.heating && act.tone === "warm"} aria-hidden="true"></span>
+      <span class="glow rest cool" ?data-on=${act.cooling} ?data-hint=${!act.cooling && act.tone === "cool"} aria-hidden="true"></span>
+      <span class="glow flash warm" aria-hidden="true"></span>
+      <span class="glow flash cool" aria-hidden="true"></span>`;
+    const cardStyle = scaled ? `width: ${PREVIEW_WIDTH}px; zoom: ${this._size.width / PREVIEW_WIDTH}` : nothing;
+    const step = (direction: 1 | -1) => direction > 0
+      ? act.off || !targets.length || targets[targets.length - 1] >= t.max
+      : act.off || !targets.length || targets[0] <= t.min;
+
+    if (layout === "compact") {
+      const state = setting ?? (t.available && t.current !== null ? `${act.action} · Indoor ${formatTemperature(t.current)}°` : act.action);
+      return html`
+        <ha-card ?data-off=${act.off} data-tone=${act.tone} data-layout="compact" data-surface=${config.surface} style=${cardStyle}>
+          ${glows}
+          <div class="compact-top">${this.reading(targets, t.unit)}${power}</div>
+          <div class="compact-text">
+            <h2 class="name">${t.name}</h2>
+            ${this._error ? errorLine : html`<p class="status" aria-live="polite">${shimmer(state)}</p>`}
+          </div>
+          <div class="adjust-row">
+            <button type="button" class="adjust" ?disabled=${step(-1)} @click=${() => this.nudge(-1)} aria-label="Lower temperature">${icon("minus", 18, 2)}</button>
+            <button type="button" class="adjust" ?disabled=${step(1)} @click=${() => this.nudge(1)} aria-label="Raise temperature">${icon("plus", 18, 2)}</button>
+          </div>
+        </ha-card>
+      `;
+    }
+
+    const modeRow = config.show_modes && modes.length > 1 ? html`
+      <div role="radiogroup" aria-label="Mode" class="modes" ?data-icons=${!stacked && iconModes}>
+        ${modes.map(mode => html`
+          <button type="button" role="radio" class="mode" data-mode=${mode} aria-checked=${t.mode === mode ? "true" : "false"}
+            aria-busy=${modeBusy && t.mode === mode ? "true" : nothing}
+            aria-label=${modeLabel(mode, t.modes)} title=${modeLabel(mode, t.modes)} @click=${() => t.mode !== mode && setMode(mode)}>
+            ${modeBusy && t.mode === mode ? html`<span class="spin"></span>` : icon(MODE_ICONS[mode] ?? "auto", 16)}<span>${modeLabel(mode, t.modes)}</span>
+          </button>`)}
+      </div>` : nothing;
 
     const body: TemplateResult = dial ? html`
       <div class="dial-body">
@@ -663,24 +705,23 @@ export class HearthThermostatCard extends LitElement {
             ${t.current !== null ? html`<span class="caption">Indoor</span><p class="indoor">${formatTemperature(t.current)}<span class="degree">°</span></p>` : nothing}
             ${humidity ? html`<p class="status">Humidity ${humidity}</p>` : nothing}
             ${fanLine}${errorLine}
-          </div>` : errorLine}
+          </div>` : nothing}
+        ${stacked ? modeRow : nothing}
+        ${wide ? nothing : errorLine}
       </div>
     ` : html`
       <div class="arrows">
-        <button type="button" class="step" data-dir="down" ?disabled=${act.off || !targets.length || targets[0] <= t.min}
+        <button type="button" class="step" data-dir="down" ?disabled=${step(-1)}
           @click=${() => this.nudge(-1)} aria-label="Lower temperature">${icon("down", 28, 1.5)}</button>
         <div class="readout">${this.reading(targets, t.unit)}${statusLine}${fanLine}</div>
-        <button type="button" class="step" data-dir="up" ?disabled=${act.off || !targets.length || targets[targets.length - 1] >= t.max}
+        <button type="button" class="step" data-dir="up" ?disabled=${step(1)}
           @click=${() => this.nudge(1)} aria-label="Raise temperature">${icon("up", 28, 1.5)}</button>
       </div>
     `;
 
     return html`
-      <ha-card ?data-off=${act.off} ?data-wide=${wide} data-tone=${act.tone} data-layout=${config.layout} data-surface=${config.surface} style=${scaled ? `width: ${PREVIEW_WIDTH}px; zoom: ${this._size.width / PREVIEW_WIDTH}` : nothing}>
-        <span class="glow rest warm" ?data-on=${act.heating} ?data-hint=${!act.heating && act.tone === "warm"} aria-hidden="true"></span>
-        <span class="glow rest cool" ?data-on=${act.cooling} ?data-hint=${!act.cooling && act.tone === "cool"} aria-hidden="true"></span>
-        <span class="glow flash warm" aria-hidden="true"></span>
-        <span class="glow flash cool" aria-hidden="true"></span>
+      <ha-card ?data-off=${act.off} ?data-wide=${wide} data-tone=${act.tone} data-layout=${layout} data-surface=${config.surface} style=${cardStyle}>
+        ${glows}
 
         <header>
           <h2 class="name">${t.name}</h2>
@@ -691,24 +732,13 @@ export class HearthThermostatCard extends LitElement {
               <button type="button" class="icon-button" aria-haspopup="dialog" aria-expanded=${this._sheetOpen ? "true" : "false"}
                 @click=${(event: Event) => this.flipPopover(".sheet", this._sheetOpen, event)} aria-label=${`${t.name} comfort and fan`} title="Comfort and fan">${icon("options")}</button>` : nothing}
             <span class="unit">°${t.unit}</span>
-            ${canPower ? html`
-              <button type="button" class="icon-button" aria-pressed=${act.off ? "false" : "true"} title=${t.mode === "off" ? "Turn on" : "Turn off"}
-                aria-label=${t.mode === "off" ? `Turn ${t.name} on` : `Turn ${t.name} off`}
-                @click=${() => setMode(String(powerCall(t, this.lastOn).data.hvac_mode))}>${icon("power")}</button>` : nothing}
+            ${power}
           </span>
         </header>
 
         ${body}
 
-        ${config.show_modes && modes.length > 1 ? html`
-          <div role="radiogroup" aria-label="Mode" class="modes" ?data-icons=${iconModes}>
-            ${modes.map(mode => html`
-              <button type="button" role="radio" class="mode" data-mode=${mode} aria-checked=${t.mode === mode ? "true" : "false"}
-                aria-busy=${modeBusy && t.mode === mode ? "true" : nothing}
-                aria-label=${modeLabel(mode, t.modes)} title=${modeLabel(mode, t.modes)} @click=${() => t.mode !== mode && setMode(mode)}>
-                ${modeBusy && t.mode === mode ? html`<span class="spin"></span>` : icon(MODE_ICONS[mode] ?? "auto", 16)}<span>${modeLabel(mode, t.modes)}</span>
-              </button>`)}
-          </div>` : nothing}
+        ${stacked ? nothing : modeRow}
 
         ${presets || fans ? html`
           <div class="sheet" popover="auto" role="dialog" aria-label=${`${t.name} comfort and fan`}
@@ -739,7 +769,7 @@ window.customCards = window.customCards ?? [];
 window.customCards.push({
   type: "hearth-thermostat-card",
   name: "Hearth Thermostat",
-  description: "A thermostat with arrows or a dial, labelled modes, comfort presets, a fan timer and temperature history.",
+  description: "A thermostat in four layouts, with arrows, plus and minus or a dial, labelled modes, comfort presets, a fan timer and temperature history.",
   preview: true,
   documentationURL: DOCS,
 });

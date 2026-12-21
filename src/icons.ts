@@ -12,6 +12,8 @@ export const ICONS = {
   fan: svg`<path d="M10.827 16.379a6.082 6.082 0 0 1-8.618-7.002l5.412 1.45a6.082 6.082 0 0 1 7.002-8.618l-1.45 5.412a6.082 6.082 0 0 1 8.618 7.002l-5.412-1.45a6.082 6.082 0 0 1-7.002 8.618l1.45-5.412Z"/><path d="M12 12v.01"/>`,
   up: svg`<path d="m18 15-6-6-6 6"/>`,
   down: svg`<path d="m6 9 6 6 6-6"/>`,
+  minus: svg`<path d="M5 12h14"/>`,
+  plus: svg`<path d="M5 12h14"/><path d="M12 5v14"/>`,
   check: svg`<path d="M20 6 9 17l-5-5"/>`,
 } satisfies Record<string, SVGTemplateResult>;
 

@@ -1,6 +1,6 @@
 # Hearth Thermostat Card
 
-A thermostat card for Home Assistant, from [Hearth](https://github.com/zaintechsavvy/hearth). It shows the target big enough to read across the room, sets it with arrows or a dial, and keeps labelled modes, comfort presets, the fan and the temperature history one tap away.
+A thermostat card for Home Assistant, from [Hearth](https://github.com/zaintechsavvy/hearth). It shows the target big enough to read across the room, sets it with arrows, plus and minus or a dial in one of four layouts, and keeps labelled modes, comfort presets, the fan and the temperature history one tap away.
 
 <img src="https://raw.githubusercontent.com/zaintechsavvy/hearth-thermostat-card/main/images/glow.gif" width="528" alt="Raising the target brings a warm glow down from the top of the card; lowering it brings a cool glow up from the bottom">
 
@@ -10,7 +10,7 @@ A thermostat card for Home Assistant, from [Hearth](https://github.com/zaintechs
 
 ## Features
 
-- **Arrows or a dial.** Arrows by default. The dial covers the thermostat's whole range; drag its handle, tap the arc, use the chevrons or the arrow keys.
+- **Four layouts.** Compact, wide, large and wide large, from Hearth's thermostat tiles. The dial covers the thermostat's whole range; drag its handle, tap the arc, use the chevrons or the arrow keys.
 - **A glow that answers.** Raising the target sends a warm light down from the top of the card and lowering it a cool light up from the bottom. While it heats or cools the light stays, and a heat or cool mode that is holding keeps a faint wash of its colour.
 - **Instant feedback.** Modes, comfort presets and the fan change on screen at once. A spinner appears only if the thermostat takes more than a moment, and a failure puts things back and says why.
 - **Comfort presets.** Your thermostat's own presets, such as Home, Away, Eco and Sleep, as chips in the panel from the header.
@@ -51,7 +51,7 @@ entity: climate.living_room
 | --- | --- | --- |
 | `entity` | required | A `climate` entity. |
 | `name` | the entity's name | The name in the header. |
-| `layout` | `arrows` | `arrows`, or `dial` for a dial you drag. |
+| `layout` | `wide` | `compact`, `wide`, `large` or `wide_large`; see [Layouts](#layouts). |
 | `surface` | `frosted` | `frosted` thins your theme's card colour and blurs what is behind it; `solid` draws the card colour as it is. |
 | `show_modes` | `true` | The row of mode buttons. |
 | `show_presets` | `true` | Comfort presets in the panel from the header. |
@@ -64,14 +64,27 @@ A dial without comfort presets or the fan:
 type: custom:hearth-thermostat-card
 entity: climate.hallway
 name: Hall
-layout: dial
+layout: large
 show_presets: false
 show_fan: false
 ```
 
-In a sections view the arrows card is 12 columns by 4 rows, and the dial 12 by 8.
-
 A theme can set `ha-card-backdrop-filter` to change the frosted blur, for example `blur(40px) saturate(180%)`, or `none`.
+
+## Layouts
+
+| Layout | What it shows | Sections size |
+| --- | --- | --- |
+| `compact` | The target large in the top left and power in the top right, the name and what it is doing under them, and minus and plus along the bottom. | 6 × 3 |
+| `wide` | The target with arrows stacked to its right and the modes below. The default, and the look of 1.3 and earlier. | 12 × 4 |
+| `large` | The dial over the modes. Given a wide cell, the room's reading moves beside the dial. | 12 × 8 |
+| `wide_large` | The dial as large as the height allows, with the modes stacked beside it. | 12 × 5 |
+
+The size is columns by rows, the default when the card is added to a sections view; it can be resized from there.
+
+`compact` has no header, so it leaves out the temperature history, comfort presets, the fan and its timer, the mode buttons, humidity and the unit. Use another layout for those. The glow, the mode tones, the frosted surface and power work in every layout.
+
+`layout: arrows` and `layout: dial` still work: they draw `wide` and `large`.
 
 ## The fan timer
 

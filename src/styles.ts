@@ -240,7 +240,7 @@ export const cardStyles = css`
     flex: none;
   }
 
-  ha-card[data-layout="dial"] .modes { justify-content: center; }
+  ha-card[data-layout="large"] .modes { justify-content: center; }
 
   .mode {
     display: inline-flex;
@@ -344,6 +344,29 @@ export const cardStyles = css`
   }
 
   ha-card[data-wide] .dial-area { aspect-ratio: auto; height: 100%; max-height: none; }
+
+  /* Wide large: the dial as large as the height allows, and the modes stacked beside it, sharing the widest one's width. */
+  ha-card[data-layout="wide_large"] { padding-bottom: clamp(8px, 3cqi, 14px); }
+
+  ha-card[data-layout="wide_large"] .dial-body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    justify-items: center;
+    container-type: size;
+    height: min(52cqi, 240px);
+  }
+
+  ha-card[data-layout="wide_large"] .dial-area { width: min(100cqh, 62cqw); height: min(100cqh, 62cqw); max-height: none; aspect-ratio: auto; }
+  ha-card[data-layout="wide_large"] .dial-body > .error { grid-column: 1 / -1; }
+
+  ha-card[data-layout="wide_large"] .modes {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: clamp(4px, 2.5cqh, 8px);
+  }
+
+  ha-card[data-layout="wide_large"] .mode { justify-content: flex-start; height: clamp(30px, 13cqh, 40px); padding: 0 16px 0 14px; }
 
   .side {
     display: grid;
@@ -693,6 +716,43 @@ export const cardStyles = css`
 
   .note { color: var(--hearth-fg-2); font-size: 12px; line-height: 1.45; }
 
+  /* Compact: the target leads with power in its corner, the name and state under it, and minus and plus along the bottom. */
+  ha-card[data-layout="compact"] { gap: 4px; padding: 10px; }
+
+  .compact-top, .compact-text { min-width: 0; padding-inline: clamp(4px, 4cqi, 10px); }
+
+  .compact-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 4px;
+    padding-top: clamp(4px, 4cqi, 10px);
+  }
+
+  .compact-top .reading { justify-content: flex-start; font-size: clamp(36px, 24cqi, 60px); }
+  .compact-top .reading[data-range] { font-size: clamp(24px, 14cqi, 40px); }
+  .compact-top .power { margin: -4px -6px 0 0; }
+  .compact-text { display: grid; margin-top: auto; }
+  ha-card[data-layout="compact"] .status { min-height: 0; text-align: start; font-size: clamp(11px, 6.5cqi, 14px); }
+  ha-card[data-layout="compact"] .error { white-space: nowrap; }
+
+  .adjust-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: clamp(34px, 20cqi, 44px); flex: none; margin-top: 4px; }
+
+  .adjust {
+    display: grid;
+    place-items: center;
+    border: 1px solid oklch(0% 0 0 / .06);
+    border-radius: max(8px, calc(var(--ha-card-border-radius, 28px) - 10px));
+    background: oklch(100% 0 0 / .46);
+    box-shadow: inset 0 1px 0 oklch(100% 0 0 / .5);
+    color: var(--hearth-fg);
+    transition: background-color var(--hearth-fast) var(--hearth-ease), opacity var(--hearth-fast) var(--hearth-ease), transform var(--hearth-fast) var(--hearth-ease);
+  }
+
+  :host([dark]) .adjust { border-color: oklch(100% 0 0 / .09); background: oklch(100% 0 0 / .1); box-shadow: inset 0 1px 0 oklch(100% 0 0 / .08); }
+  .adjust:disabled { opacity: .4; cursor: default; }
+  .adjust:active:not(:disabled) { transform: scale(.96); }
+
   @container card (max-width: 260px) {
     .status { font-size: 12px; }
     .name { font-size: 14px; }
@@ -709,6 +769,6 @@ export const cardStyles = css`
     *, .glow, .strip, .fill, .knob, .ticks line, .chip, .check, .thumb, .filled { transition: none !important; }
     .shimmer[data-active] { animation: none; }
     .spin { animation-duration: 2s; }
-    .dial[data-dragging] .knob, .stops[data-dragging] .thumb, .mode:active, .step:active, .icon-button:active, .chev:active { transform: none; }
+    .dial[data-dragging] .knob, .stops[data-dragging] .thumb, .mode:active, .step:active, .icon-button:active, .chev:active, .adjust:active { transform: none; }
   }
 `;
